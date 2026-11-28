@@ -100,6 +100,9 @@
   .settings-hint { margin: -3px 0 0; color: var(--muted); font-size: 11px; }
   .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
   .settings-grid .btn { justify-content: flex-start; text-align: left; padding: 8px 10px; font-size: 12px; }
+  .settings-rail { display: flex; flex-direction: column; gap: 5px; padding-top: 2px; }
+  .settings-rail .btn { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    text-align: left; text-decoration: none; color: var(--text); padding: 8px 10px; font-size: 12px; }
   .settings-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; padding-top: 2px; }
   .settings-check { display: flex; align-items: center; gap: 7px; font-size: 12px; cursor: pointer; }
   .settings-check input { accent-color: var(--amber); width: 15px; height: 15px; }
@@ -895,6 +898,10 @@
         <button class="btn ghost" id="settingsFullscreen" type="button" data-i18n="settings.fullscreen">Full screen</button>
         <button class="btn ghost" id="refreshBtn" type="button" title="Re-fetch the journey now" data-i18n="settings.refresh">Refresh trip</button>
         <button class="btn ghost" id="locateBtn" type="button" title="Enable live GPS" data-i18n="settings.gps">Enable GPS</button>
+      </div>
+      <div class="settings-rail">
+        <a class="btn ghost" id="settingsRailInfra" href="https://www.openrailwaymap.org/" target="_blank" rel="noopener noreferrer" aria-describedby="railInfraHint"><span data-i18n="settings.railInfra">Rail infrastructure</span><span aria-hidden="true">↗</span></a>
+        <p class="settings-hint" id="railInfraHint" data-i18n="settings.railInfraHint">OpenRailwayMap — tracks, signals and electrification. Opens in a new tab.</p>
       </div>
       <div class="settings-timetable">
         <span class="small muted" id="gridStatus">Timetables: checking…</span>
@@ -4166,6 +4173,12 @@ document.getElementById("settingsFullscreen").onclick = () => {
   document.getElementById("mapFull").click();
   closeMapSettings();
 };
+const railInfraLink = document.getElementById("settingsRailInfra");
+if (railInfraLink) {
+  railInfraLink.addEventListener("focus", syncRailInfrastructureLink);
+  railInfraLink.addEventListener("pointerenter", syncRailInfrastructureLink);
+  railInfraLink.addEventListener("click", closeMapSettings);
+}
 for (const id of ["fitBtn", "focusBtn", "moroccoBtn", "refreshBtn", "locateBtn"]) {
   document.getElementById(id).addEventListener("click", closeMapSettings);
 }
@@ -4729,6 +4742,39 @@ function applyMapSettings() {
   syncMapSettingsControls();
 }
 
+const RAIL_INFRA_BASE = "https://www.openrailwaymap.org/";
+
+function currentMapView() {
+  if (currentEngine === "vector" && window.VectorMap && VectorMap.isReady()) {
+    const vector = VectorMap.getMap();
+    const center = vector.getCenter();
+    return { lat: center.lat, lon: center.lng, zoom: vector.getZoom() };
+  }
+  if (typeof map !== "undefined" && map) {
+    const center = map.getCenter();
+    return { lat: center.lat, lon: center.lng, zoom: map.getZoom() };
+  }
+  return { lat: 33.9, lon: -5.5, zoom: 6 };
+}
+
+function railInfrastructureUrl() {
+  const view = currentMapView();
+  const lang = currentLang();
+  const params = new URLSearchParams({
+    lang: ["fr", "ar"].includes(lang) ? lang : "en",
+    lat: view.lat.toFixed(5),
+    lon: view.lon.toFixed(5),
+    zoom: String(Math.round(Math.min(19, Math.max(3, view.zoom)))),
+    style: "standard",
+  });
+  return `${RAIL_INFRA_BASE}?${params.toString()}`;
+}
+
+function syncRailInfrastructureLink() {
+  const link = document.getElementById("settingsRailInfra");
+  if (link) link.href = railInfrastructureUrl();
+}
+
 function syncMapSettingsControls() {
   if (!["auto", "smooth", "high"].includes(state.mapQuality)) state.mapQuality = "auto";
   const quality = document.getElementById("mapQuality");
@@ -4757,6 +4803,7 @@ function openMapSettings() {
   const dialog = document.getElementById("mapSettingsDialog");
   if (!dialog) return;
   document.getElementById("searchOverlay")?.classList.remove("show");
+  syncRailInfrastructureLink();
   syncMapSettingsControls();
   if (!dialog.open) dialog.showModal();
 }
@@ -4768,6 +4815,7 @@ function closeMapSettings() {
 
 function refreshLocalizedUi() {
   updateComboPlaceholders();
+  syncRailInfrastructureLink();
   updateNetworkStats();
   updateRouteLegend();
   refreshMapLocale();

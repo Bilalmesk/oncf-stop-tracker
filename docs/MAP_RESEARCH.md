@@ -11,7 +11,7 @@ Stars are the values returned by the GitHub API at the time of the survey.
 |---|---|---|---|---|
 | [hyperknot/openfreemap](https://github.com/hyperknot/openfreemap) | Free OpenStreetMap vector tiles and styles; no API key | NOASSERTION | 6 527 | **Already used** by the 3D engine. Best free vector option. |
 | [hyperknot/openfreemap-styles](https://github.com/hyperknot/openfreemap-styles) | Positron / Bright / Liberty / Dark / Fiord style sources | NOASSERTION | 276 | **Used.** All five styles plus a pitched 3D mode are selectable; Night 3D remains the default. |
-| [OpenRailwayMap/OpenRailwayMap](https://github.com/OpenRailwayMap/OpenRailwayMap) | OSM railway-infrastructure overlay (tracks, signals, yards) | GPL-3.0 | 523 | **Not used.** Our GTFS network already shows the lines; the overlay adds clutter and GPL/tile-use questions. |
+| [OpenRailwayMap/OpenRailwayMap](https://github.com/OpenRailwayMap/OpenRailwayMap) | OSM railway-infrastructure overlay (tracks, signals, yards) | GPL-3.0 | 523 | **Linked, not embedded.** Our GTFS network already shows the lines; a Map settings link opens OpenRailwayMap at the current view for signals/electrification, avoiding a GPL/tile dependency. |
 | [bbecquet/Leaflet.PolylineDecorator](https://github.com/bbecquet/Leaflet.PolylineDecorator) | Arrow/dash patterns along polylines | MIT | 521 | **Idea used.** Implemented animated direction dashes with native SVG instead of a dependency. |
 | [Norkart/Leaflet-MiniMap](https://github.com/Norkart/Leaflet-MiniMap) | Overview inset | BSD-2-Clause | 390 | **Not used.** The Morocco/Fit buttons already give context; an inset would cover the map. |
 | [lzear/ubahnchen](https://github.com/lzear/ubahnchen) | Animated Berlin subway map | — | 93 | **Inspiration** for the moving train and filled progress ribbon. |
@@ -53,6 +53,21 @@ Stars are the values returned by the GitHub API at the time of the survey.
 No API key or tile provider was added. The only new runtime asset is MapLibre's
 key-free RTL text plugin, loaded from the same CDN as MapLibre itself.
 
+### Shape accuracy audit
+
+The GTFS shapes are already OSM-derived. On 28 November 2026 we compared every
+shape vertex and every straight segment longer than 2 km with the current
+OpenStreetMap railway ways (Overpass, `railway=rail|construction`):
+
+- 72 shapes and 56,176 points; every point is within **2 m** of a mapped rail way.
+- 1,925 segments are longer than 2 km; the worst deviation of any sampled point
+  on those segments is **10 m**.
+- No shape needs re-tracing from Overpass or QGIS. The only approximate network
+  lines are the 27 Supratours coach routes with no `shapes.txt` entry; they are
+  drawn as straight stop-to-stop lines and labelled as approximations.
+
+This validates static route geometry, not the live train position.
+
 ### Political-neutrality filter
 
 The detailed style keeps every POI and town/village label but hides only the
@@ -71,7 +86,9 @@ detail the user asked for.
   entity. The vector style is filtered (see above) so only its POI and
   town/village layers are used, with the app's own outline and city markers.
 - **OpenRailwayMap** is attractive for rail detail but is a GPL overlay with its
-  own tile-use policy; the GTFS network already communicates the routes.
+  own tile-use policy; the GTFS network already communicates the routes. It is
+  not embedded. Instead, **Map settings → Rail infrastructure** opens it at the
+  current centre and zoom in a new tab.
 - **maptoposter** (`originalankur/maptoposter`, 14.3k ★, MIT) and
   **google-map-react** (6.5k ★, MIT) were reviewed on request. maptoposter is a
   static Python poster generator, not an interactive basemap; google-map-react

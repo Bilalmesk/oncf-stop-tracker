@@ -253,8 +253,10 @@ toggles for network, places, city labels, 3D buildings, route glow and train
 animation, plus fit/focus/Morocco/fullscreen/reset actions. Auto adapts label
 density and effects to the device. Only the key-free Vector and Classic engines
 are shown; Mapbox and Google are intentionally hidden and no API keys are
-requested. See [`docs/MAP_RESEARCH.md`](docs/MAP_RESEARCH.md) for the key-free map
-survey.
+requested. **Rail infrastructure** in Map settings opens OpenRailwayMap at the
+current map view in a new tab (tracks, signals, electrification). It is a link,
+not an embedded overlay, so no GPL tile dependency is added. See
+[`docs/MAP_RESEARCH.md`](docs/MAP_RESEARCH.md) for the key-free map survey.
 
 ## Honesty
 
@@ -263,6 +265,9 @@ survey.
   structured cancellations are **not published**. The orange map marker is a
   timetable estimate.
 - The phone's GPS is live and stays on the device.
+- Route geometry is static and checked against OpenStreetMap rail: all 56,176
+  GTFS shape points are within 2 m of a mapped rail way, and long segments
+  deviate by at most 10 m. This does not make the train marker live.
 - ONCF data belongs to ONCF. This gateway is for personal/interoperability use;
   do not resell or redistribute the raw feed. The community GTFS feed remains
   ODbL.
@@ -277,11 +282,11 @@ survey.
 python -m pytest -q
 ```
 
-177 tests cover stop calculations, timezone quirks, GTFS, live departure
+179 tests cover stop calculations, timezone quirks, GTFS, live departure
 parsing/caching, route-shape fallback, works notices, trip status, community
 reports and vote idempotence, direct destinations, punctuality logging, the
-local API contract and source health. Tests that require official fixtures skip
-automatically when the fixtures are absent.
+local API contract, source health and static web asset contracts. Tests that
+require official fixtures skip automatically when the fixtures are absent.
 
 ## Project layout
 
