@@ -22,3 +22,40 @@ def test_rail_infrastructure_strings_exist_in_all_languages():
 
     assert i18n.count('"settings.railInfra":') == 3
     assert i18n.count('"settings.railInfraHint":') == 3
+
+
+def test_onboard_gps_mode_assets_exist():
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+
+    for element_id in [
+        "onboardGpsHint",
+        "tripStatusModeBadge",
+        "progressMode",
+        "stopsGpsBadge",
+        "selGpsRow",
+        "legendTrain",
+        "nextCountdownLabel",
+    ]:
+        assert f'id="{element_id}"' in html
+
+    for function_name in [
+        "projectOnRoute",
+        "buildGpsStopDistances",
+        "updateOnboardGps",
+        "gpsEstimate",
+        "renderGpsTripStatus",
+        "renderGpsNextStop",
+    ]:
+        assert f"function {function_name}(" in html
+
+    i18n = (WEB / "i18n.js").read_text(encoding="utf-8")
+    for key in [
+        "status.gpsObserved",
+        "status.gpsNote",
+        "onboard.gpsHint",
+        "progress.gpsAt",
+        "stop.gpsArrival",
+        "legend.gpsTrain",
+        "next.ahead",
+    ]:
+        assert i18n.count(f'"{key}":') == 3

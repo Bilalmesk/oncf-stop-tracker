@@ -21,10 +21,11 @@ a separate private repository.
   Map** toolbar.
 - **Live station departures** — real departure times, delay minutes and delay
   level, refreshed every 60 seconds.
-- **Where is it now?** — timetable-based position estimate with the current leg,
-  delay shift and a clear “not GPS” label.
-- **I'm on this trip** — one tap makes the map follow the estimated train marker,
-  persists across reloads, and offers the mode when GPS finds you at the origin.
+- **Where is it now?** — timetable-based position estimate with the current leg
+  and delay shift, or a clearly labelled GPS-observed view when you are onboard.
+- **I'm on this trip** — one tap makes the map follow the GPS-projected position
+  when available (otherwise the estimate), persists across reloads, and offers
+  the mode when GPS finds you at the origin.
 - **Direct destinations** — every city reachable from the current origin without
   changing trains, computed from the existing GTFS feed.
 - **Speed card** — live GPS speed when the device reports it, otherwise the
@@ -75,8 +76,10 @@ position from the published timetable and route shape:
 A live station board can supply the actual departure delay at the origin; after
 the train has left, community delay reports can shift the estimate. The card
 shows the progress, the current/next station, the applied delay and its source.
-Every value is labelled **Timetable estimate** — ONCF publishes no train
-positions. The API endpoint is:
+Without a valid onboard GPS fix, every value is labelled **Timetable estimate**
+— ONCF publishes no train positions. With onboard GPS, the card switches to
+**GPS-observed** and says it is the passenger's device, not train telemetry.
+The API endpoint is:
 
 ```text
 GET /api/trip-status?train=MA&from=200&to=490&date=2026-11-27
@@ -120,17 +123,26 @@ report messages and station names remain in their published language.
 
 Tap **I'm on this trip** on the status card to enter a persistent follow mode:
 
-- the map centers on the estimated train marker / current stop and keeps
-  following it as the timetable advances;
+- the map follows the **GPS-projected position** when the device has a valid
+  fix; otherwise it follows the timetable estimate;
+- a valid fix is fresh (≤45 s), accurate (≤150 m) and within roughly 150–400 m
+  of the route, scaled by accuracy;
+- the status card switches to **GPS-observed**, and the progress ribbon, train
+  marker, stop list and next-stop card use that projected position;
+- stops are marked **current**, **passed** or upcoming; arrival and departure
+  times are recorded as **GPS-observed** and compared with the schedule;
+- if GPS is stale, weak or off the route, the app falls back to the timetable
+  and says why in the onboard hint;
 - the status card gets an amber onboard outline and the button becomes
   **Leave trip**;
-- the choice survives a page reload (`localStorage` key `oncf:onboard`);
+- the choice survives a page reload (`oncf:onboard`), and observations survive
+  in `oncf:onboardGps`;
 - if GPS is enabled and you are within 2 km of the boarding station, the app
   offers **“Yes, I'm on board”** instead of requiring the button.
 
-The map follows the **timetable estimate**, not GPS telemetry. Your own GPS dot
-stays visible and independent. **Leave trip** stops the follow behavior without
-closing the journey.
+This is still **your device's GPS**, not train telemetry. Stop times marked GPS
+are observed by the phone, not published by ONCF, and the projection is shown on
+the note. **Leave trip** stops the follow behavior without closing the journey.
 
 ## Direct destinations
 
@@ -263,7 +275,10 @@ not an embedded overlay, so no GPL tile dependency is added. See
 - Live **station departure times and delay levels** are real.
 - Train positions between stations, per-stop real times, platforms/voie and
   structured cancellations are **not published**. The orange map marker is a
-  timetable estimate.
+  timetable estimate, or the passenger's projected GPS position in
+  GPS-observed onboard mode; it is never train telemetry.
+- GPS-observed arrival/departure times come from the phone crossing a stop on
+  the route. They are not official ONCF times.
 - The phone's GPS is live and stays on the device.
 - Route geometry is static and checked against OpenStreetMap rail: all 56,176
   GTFS shape points are within 2 m of a mapped rail way, and long segments
@@ -282,11 +297,12 @@ not an embedded overlay, so no GPL tile dependency is added. See
 python -m pytest -q
 ```
 
-179 tests cover stop calculations, timezone quirks, GTFS, live departure
+180 tests cover stop calculations, timezone quirks, GTFS, live departure
 parsing/caching, route-shape fallback, works notices, trip status, community
 reports and vote idempotence, direct destinations, punctuality logging, the
-local API contract, source health and static web asset contracts. Tests that
-require official fixtures skip automatically when the fixtures are absent.
+local API contract, source health and static web asset contracts, including the
+GPS-observed onboard UI. Tests that require official fixtures skip
+automatically when the fixtures are absent.
 
 ## Project layout
 

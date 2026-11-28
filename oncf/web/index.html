@@ -212,6 +212,9 @@
   .stop .name { font-weight: 550; }
   .stop .times { text-align: right; font-size: 12px; }
   .stop .dur { color: var(--amber); }
+  .stop.passed { opacity: .55; }
+  .stop.current { background: rgba(63,185,80,.10); border-color: rgba(63,185,80,.45); }
+  .stop .gps-obs { color: var(--green); font-size: 10px; margin-top: 2px; line-height: 1.3; }
 
   .alert-banner { display: none; padding: 9px 12px; border-radius: 10px; font-size: 12px;
     background: #2b1a1a; border: 1px solid #5c2626; color: #ffb4ad; }
@@ -629,12 +632,12 @@
           <div class="row"><span id="nextName" class="big">—</span></div>
           <div class="row small muted"><span id="nextMeta">—</span></div>
           <div class="row" style="margin-top:8px">
-            <div><div class="muted small">Time</div><div class="big mono" id="nextArr">--:--</div></div>
-            <div style="text-align:right"><div class="muted small">Countdown</div><div class="big mono" id="nextCountdown">--:--</div></div>
+            <div><div class="muted small" id="nextTimeLabel">Time</div><div class="big mono" id="nextArr">--:--</div></div>
+            <div style="text-align:right"><div class="muted small" id="nextCountdownLabel">Countdown</div><div class="big mono" id="nextCountdown">--:--</div></div>
           </div>
           <div class="row small"><span class="muted" id="nextLocal"></span></div>
           <div class="small muted" id="tzNote" style="margin-top:6px"></div>
-          <div class="row small" style="margin-top:10px"><span class="muted">Journey progress</span><span class="mono" id="progressPct">—</span></div>
+          <div class="row small" style="margin-top:10px"><span class="muted">Journey progress</span><span><span class="badge live" id="progressMode" hidden>GPS</span> <span class="mono" id="progressPct">—</span></span></div>
           <div class="progress"><div class="progress-fill" id="progressFill"></div></div>
           <div class="row small muted"><span id="progressWhere">—</span><span id="refreshedAt">—</span></div>
         </div>
@@ -657,7 +660,7 @@
         </div>
 
         <div class="card" id="tripStatusCard" hidden>
-          <h3><span data-i18n="status.title">Where is it now?</span> <span class="badge unofficial" data-i18n="status.estimate">Timetable estimate</span></h3>
+          <h3><span data-i18n="status.title">Where is it now?</span> <span class="badge unofficial" id="tripStatusModeBadge" data-i18n="status.estimate">Timetable estimate</span></h3>
           <div class="row"><span id="tripStatusLine" class="big" style="font-size:18px">—</span></div>
           <div class="row small muted"><span id="tripStatusWhere">—</span><span id="tripStatusDelay"></span></div>
           <div class="progress" style="margin-top:8px"><div class="progress-fill" id="tripStatusFill"></div></div>
@@ -676,10 +679,12 @@
             <button class="link-btn" id="onboardYes" type="button" data-i18n="status.yes">Yes, I'm on board</button>
             <button class="link-btn" id="onboardNo" type="button" data-i18n="status.no">Not now</button>
           </div>
-          <div id="reportList" class="report-list"></div>
-          <div class="small muted" style="margin-top:6px" data-i18n="status.note">
-            This is a timetable estimate, not GPS. ONCF publishes no train positions.
+          <div id="onboardGpsHint" class="trip-notice" hidden>
+            <span id="onboardGpsHintText"></span>
+            <button class="link-btn" id="onboardGpsEnable" type="button" data-i18n="gps.enable" hidden>Enable GPS</button>
           </div>
+          <div id="reportList" class="report-list"></div>
+          <div class="small muted" id="tripStatusNote" style="margin-top:6px">This is a timetable estimate, not GPS. ONCF publishes no train positions.</div>
         </div>
 
         <div class="card" id="destinationsCard" hidden>
@@ -692,7 +697,7 @@
         </div>
 
         <div class="card" id="stopsCard" hidden>
-          <h3>Stops <span class="muted small" id="stopCount"></span></h3>
+          <h3>Stops <span class="muted small" id="stopCount"></span> <span class="badge live" id="stopsGpsBadge" hidden>GPS</span></h3>
           <div id="tripNotice" class="trip-notice" hidden></div>
           <div class="stops-tools">
             <span id="stopsStatus" class="small muted">Grid times: one time per station.</span>
@@ -728,6 +733,7 @@
           <div class="row small"><span class="muted">Official PDF</span><span id="selPdf">—</span></div>
           <div class="row small"><span class="muted">Distance from you</span><span class="mono" id="selDistance">—</span></div>
           <div class="row small"><span class="muted">Status</span><span id="selStatus">—</span></div>
+          <div class="row small" id="selGpsRow" hidden><span class="muted" data-i18n="selected.gpsObserved">GPS observed</span><span id="selGps" class="mono">—</span></div>
           <div class="small muted" id="railNote" style="margin-top:6px;display:none" data-i18n="selected.railNote">
             ONCF does not publish platform assignments in its public timetable data.
           </div>
@@ -749,7 +755,7 @@
           <summary>Legend &amp; network</summary>
           <div class="legend">
             <div><span class="swatch" style="background:#e6edf3"></span> <span id="routeLegend">Your route (GTFS shape)</span></div>
-            <div><span class="swatch" style="background:var(--amber)"></span> Scheduled estimate (not live)</div>
+            <div><span class="swatch" style="background:var(--amber)"></span> <span id="legendTrain" data-i18n="legend.scheduled">Scheduled estimate (not live)</span></div>
             <div><span class="swatch" style="background:var(--blue)"></span> Your live GPS</div>
             <div><span class="swatch" style="background:var(--amber)"></span> Morocco boundary (Natural Earth)</div>
             <div><span class="swatch" style="background:#E82030"></span> Al Boraq</div>
@@ -1019,11 +1025,48 @@ const state = {
   })(),
   onboardPromptDismissed: false,
   onboardPromptReady: false,
+  onboardGps: null,
+  gpsStopDistances: [],
+  gpsTotalDistance: 0,
+  gpsUiSignature: "",
+  gpsWasActive: false,
   lastFollowAt: 0,
   votingReports: new Set(),
   reports: [],
   destinations: null,
 };
+
+const ONBOARD_GPS_KEY = "oncf:onboardGps";
+const GPS_MAX_AGE_MS = 45000;
+const GPS_LOST_MS = 30000;
+const GPS_MAX_ACCURACY_M = 150;
+const GPS_STOP_RADIUS_M = 500;
+const GPS_PASSED_MARGIN_M = 250;
+const GPS_DEPART_MARGIN_M = 60;
+
+function emptyOnboardGps(tripKey = null) {
+  return {
+    tripKey,
+    active: false,
+    distance: null,
+    fraction: null,
+    point: null,
+    offset: null,
+    accuracy: null,
+    updatedAt: 0,
+    lastValidAt: 0,
+    invalidSince: 0,
+    atStop: null,
+    lastStopIndex: null,
+    leg: null,
+    passed: [],
+    stoppedAt: [],
+    observations: {},
+    reason: "no_fix",
+  };
+}
+
+state.onboardGps = emptyOnboardGps();
 
 /* ------------------------------------------------------------------ */
 /* Reusable autocomplete                                              */
@@ -2137,6 +2180,7 @@ function applyUserPosition(pos) {
   if (engine) engine.setUser(state.user[0], state.user[1]);
   renderNearest();
   maybePromptOnboard();
+  updateOnboardGps();
   if (state.pendingLocate) {
     state.pendingLocate = false;
     flyToUser();
@@ -2221,6 +2265,60 @@ function buildGeometry(shape) {
   state.shape = shape && shape.length > 1 ? shape : state.stops.filter(s => s.lat != null).map(s => [s.lat, s.lon]);
   state.cum = [0];
   for (let i = 1; i < state.shape.length; i++) state.cum.push(state.cum[i-1] + haversine(state.shape[i-1], state.shape[i]));
+  buildGpsStopDistances();
+}
+
+function projectOnRoute(lat, lon) {
+  const pts = state.shape;
+  const cum = state.cum;
+  if (!pts || pts.length < 2 || cum.length !== pts.length) return null;
+  let best = null;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    const kx = 111320 * Math.cos(a[0] * Math.PI / 180);
+    const bx = (b[1] - a[1]) * kx;
+    const by = (b[0] - a[0]) * 111320;
+    const px = (lon - a[1]) * kx;
+    const py = (lat - a[0]) * 111320;
+    const len2 = bx * bx + by * by;
+    let t = len2 > 0 ? (px * bx + py * by) / len2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    const qx = t * bx;
+    const qy = t * by;
+    const offset = Math.hypot(px - qx, py - qy);
+    if (!best || offset < best.offset) {
+      const segment = cum[i + 1] - cum[i];
+      best = {
+        offset,
+        distance: cum[i] + segment * t,
+        point: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t],
+      };
+    }
+  }
+  return best;
+}
+
+function buildGpsStopDistances() {
+  state.gpsStopDistances = [];
+  state.gpsTotalDistance = state.cum[state.cum.length - 1] || 0;
+  if (!state.shape.length || !state.stops.length) return;
+  let previous = 0;
+  for (const stop of state.stops) {
+    if (stop.lat == null || stop.lon == null) {
+      state.gpsStopDistances.push(null);
+      continue;
+    }
+    const projected = projectOnRoute(stop.lat, stop.lon);
+    if (!projected) {
+      state.gpsStopDistances.push(null);
+      continue;
+    }
+    // Stops must move forward along the shape, even if a station coordinate
+    // projects slightly behind the previous one.
+    const distance = Math.max(projected.distance, previous);
+    state.gpsStopDistances.push(distance);
+    previous = distance;
+  }
 }
 
 function pointAtDistance(distance) {
@@ -2338,6 +2436,10 @@ function stopPopup(s) {
     rows.push(`<div>${t("stop.scheduledTime")} <b>${t("stop.notPublished")}</b></div>`);
   }
   rows.push(`<div class="small" style="color:#8b98a9">${localizedStatusLabel(s.status_label)}</div>`);
+  const observed = state.onboardGps?.active ? state.onboardGps.observations[s.code] : null;
+  if (observed) {
+    rows.push(`<div class="small" style="color:#3fb950">${escapeHtml(formatGpsObservation(observed))}</div>`);
+  }
   return `<div style="font-weight:650;margin-bottom:4px">${s.name.fr}</div>${rows.join("")}`;
 }
 
@@ -2407,7 +2509,7 @@ function renderMap() {
       weight: 2.2,
       fillColor: isOrigin ? "#3fb950" : isDestination ? "#f85149" : "#e6edf3",
       fillOpacity: 1,
-    }).bindPopup(stopPopup(s)).addTo(state.stationLayer);
+    }).bindPopup(() => stopPopup(s)).addTo(state.stationLayer);
     if (terminus) {
       L.marker([s.lat, s.lon], {
         icon: L.divIcon({
@@ -2462,15 +2564,25 @@ function fitRoute() {
 function renderStops() {
   const el = document.getElementById("stopList");
   el.innerHTML = "";
+  const g = state.onboardGps;
+  const gpsActive = !!g?.active;
   state.stops.forEach((s, i) => {
     const div = document.createElement("div");
     const time = stopTimeInfo(s);
+    const obs = gpsActive ? g.observations[s.code] : null;
+    const gpsText = obs ? formatGpsObservation(obs) : "";
+    const passed = gpsActive && g.passed.includes(i);
+    const current = gpsActive && g.atStop === i;
     const detail = [
       `${t("stop.arrival")} ${time.arrival || t("stop.notPublished")}`,
       `${t("stop.departure")} ${time.departure || t("stop.notPublished")}`,
       `${t("stop.stopTime")} ${time.dwell != null ? time.dwell + " min" : t("stop.notPublished")}`,
-    ].join(" · ");
-    div.className = "stop" + (state.selected === i ? " active" : "");
+      gpsText,
+    ].filter(Boolean).join(" · ");
+    div.className = "stop"
+      + (state.selected === i ? " active" : "")
+      + (passed ? " passed" : "")
+      + (current ? " current" : "");
     div.title = detail;
     div.innerHTML = `
       <div class="seq">${s.sequence}</div>
@@ -2478,6 +2590,7 @@ function renderStops() {
       <div class="times mono">
         <div>${time.text}</div>
         <div class="dur">${time.label}</div>
+        ${gpsText ? `<div class="gps-obs">${escapeHtml(gpsText)}</div>` : ""}
       </div>`;
     div.onclick = () => selectStop(i);
     el.appendChild(div);
@@ -2507,6 +2620,11 @@ function renderSelectedCard() {
   document.getElementById("railNote").style.display = s.platform ? "none" : "block";
   document.getElementById("selStatus").textContent = localizedStatusLabel(s.status_label);
   document.getElementById("selStatus").className = s.status === "scheduled_official" ? "badge official" : "badge unofficial";
+  const obs = state.onboardGps?.active ? state.onboardGps.observations[s.code] : null;
+  const gpsRow = document.getElementById("selGpsRow");
+  const gpsValue = document.getElementById("selGps");
+  if (gpsRow) gpsRow.hidden = !obs;
+  if (gpsValue) gpsValue.textContent = obs ? formatGpsObservation(obs) : "—";
   updateDistance();
 }
 
@@ -2811,6 +2929,7 @@ async function verifyAllStopTimes({ auto = false } = {}) {
     state.stops = json.stops;
     state.schedule = json.schedule_points || [];
     state.lastRefresh = Date.now();
+    buildGpsStopDistances();
     renderSourceBadge();
     renderStops();
     renderJourneyMeta();
@@ -2990,9 +3109,10 @@ function moroccoClock(now) {
 }
 
 function timetableLegSpeed(est) {
-  if (!est || est.status !== "running" || est.leg == null) return null;
-  const start = state.schedule[est.leg];
-  const end = state.schedule[est.leg + 1];
+  const index = est && (Number.isInteger(est.legIndex) ? est.legIndex : est.leg);
+  if (!est || est.status !== "running" || !Number.isInteger(index)) return null;
+  const start = state.schedule[index];
+  const end = state.schedule[index + 1];
   if (!start || !end || start.distance_m == null || end.distance_m == null) return null;
   const metres = Number(end.distance_m) - Number(start.distance_m);
   const started = start.departure ? new Date(start.departure).getTime() : NaN;
@@ -3060,7 +3180,9 @@ function updateJourneyProgress(est) {
   const fill = document.getElementById("progressFill");
   const pct = document.getElementById("progressPct");
   const where = document.getElementById("progressWhere");
+  const mode = document.getElementById("progressMode");
   if (!fill || !pct || !where) return;
+  if (mode) mode.hidden = !est?.gps;
   if (!est) {
     fill.style.width = "0%";
     pct.textContent = "—";
@@ -3070,14 +3192,25 @@ function updateJourneyProgress(est) {
   const fraction = Math.max(0, Math.min(1, est.fraction || 0));
   fill.style.width = (fraction * 100).toFixed(1) + "%";
   pct.textContent = Math.round(fraction * 100) + "%";
+  const legIndex = Number.isInteger(est.legIndex) ? est.legIndex
+    : Number.isInteger(est.leg) ? est.leg : null;
   if (est.status === "at_station") {
-    where.textContent = t("status.at", { station: state.stops[est.station]?.name?.fr || t("map.station") });
+    const stationIndex = Number.isInteger(est.stationIndex) ? est.stationIndex : est.station;
+    const station = state.stops[stationIndex]?.name?.fr || t("map.station");
+    where.textContent = est.gps
+      ? t("progress.gpsAt", { station })
+      : t("status.at", { station });
   } else if (est.status === "not_departed") {
-    where.textContent = t("progress.notDeparted");
+    where.textContent = est.gps ? t("progress.gpsNotDeparted") : t("progress.notDeparted");
   } else if (est.status === "arrived") {
-    where.textContent = t("progress.arrived");
-  } else if (est.leg != null && state.stops[est.leg] && state.stops[est.leg + 1]) {
-    where.textContent = `${state.stops[est.leg].name.fr} → ${state.stops[est.leg + 1].name.fr}`;
+    where.textContent = est.gps ? t("progress.gpsArrived") : t("progress.arrived");
+  } else if (legIndex != null && state.stops[legIndex] && state.stops[legIndex + 1]) {
+    where.textContent = est.gps
+      ? t("progress.gpsEnRoute", {
+          from: state.stops[legIndex].name.fr,
+          to: state.stops[legIndex + 1].name.fr,
+        })
+      : `${state.stops[legIndex].name.fr} → ${state.stops[legIndex + 1].name.fr}`;
   } else {
     where.textContent = "";
   }
@@ -3126,7 +3259,7 @@ function animateTrain() {
   const now = Date.now();
   if (now - state.lastTrainMove < state.trainAnimMs) return;
   state.lastTrainMove = now;
-  const est = scheduledAt(now);
+  const est = currentEstimate(now);
   if (!est) return;
   if (state.trainMarker) {
     // At a station the stop marker already marks the train; only the moving
@@ -3148,49 +3281,69 @@ function tick() {
   const now = Date.now();
   const clock = document.getElementById("clock");
   if (clock) clock.textContent = moroccoClock(now);
-  const est = scheduledAt(now);
+  updateOnboardGps(now);
+  const est = currentEstimate(now);
   updateJourneyProgress(est);
   renderSpeedometer(est, now);
   updateRouteProgress(est);
+  renderCurrentTripStatus(now);
 
   const badge = document.getElementById("progressBadge");
   if (est) {
     badge.hidden = false;
     if (est.status === "at_station") {
-      const name = state.stops[est.station]?.name?.fr || t("map.station");
-      badge.textContent = t("progress.atScheduled", { station: name });
-      badge.className = "badge unofficial";
+      const stationIndex = Number.isInteger(est.stationIndex) ? est.stationIndex : est.station;
+      const name = state.stops[stationIndex]?.name?.fr || t("map.station");
+      badge.textContent = est.gps
+        ? t("progress.gpsAt", { station: name })
+        : t("progress.atScheduled", { station: name });
+      badge.className = "badge " + (est.gps ? "live" : "unofficial");
     } else {
-      badge.textContent = {
-        not_departed: t("progress.notDeparted"),
-        running: t("progress.enRoute"),
-        arrived: t("progress.arrived"),
-      }[est.status] || est.status;
-      badge.className = "badge " + (est.status === "running" ? "unofficial" : "");
+      const labels = est.gps
+        ? {
+            not_departed: t("progress.gpsNotDeparted"),
+            running: t("progress.gpsEnRouteShort"),
+            arrived: t("progress.gpsArrived"),
+          }
+        : {
+            not_departed: t("progress.notDeparted"),
+            running: t("progress.enRoute"),
+            arrived: t("progress.arrived"),
+          };
+      badge.textContent = labels[est.status] || est.status;
+      badge.className = "badge " + (est.gps ? "live" : est.status === "running" ? "unofficial" : "");
     }
   }
 
-  const sp = state.schedule;
-  if (sp.length) {
-    const event = nextEvent(sp, now);
-    if (event) {
-      const stop = state.stops[event.index];
-      const clock = event.kind === "arrival" ? stop.arrival_time : stop.departure_time;
-      document.getElementById("nextName").textContent = stop.name.fr;
-      document.getElementById("nextMeta").textContent = `${t("kind." + event.kind)} · ${localizedStatusLabel(stop.status_label)}`;
-      document.getElementById("nextArr").textContent = clock || "--:--";
-      const device = -new Date().getTimezoneOffset();
-      document.getElementById("nextLocal").textContent =
-        state.moroccoOffset != null && device !== state.moroccoOffset
-          ? `= ${localClock(event.when)} your time`
-          : "";
-      document.getElementById("nextCountdown").textContent = humanCountdown(event.when - now);
-    } else {
-      const last = state.stops[state.stops.length - 1];
-      document.getElementById("nextName").textContent = last.name.fr;
-      document.getElementById("nextMeta").textContent = t("next.journeyComplete");
-      document.getElementById("nextArr").textContent = last.arrival_time || "--:--";
-      document.getElementById("nextCountdown").textContent = t("next.arrived");
+  const nextTimeLabel = document.getElementById("nextTimeLabel");
+  const nextCountdownLabel = document.getElementById("nextCountdownLabel");
+  if (nextTimeLabel) nextTimeLabel.textContent = t("next.time");
+  if (nextCountdownLabel) nextCountdownLabel.textContent = t("next.countdown");
+  if (state.onboardGps?.active) {
+    renderGpsNextStop();
+  } else {
+    const sp = state.schedule;
+    if (sp.length) {
+      const event = nextEvent(sp, now);
+      if (event) {
+        const stop = state.stops[event.index];
+        const clock = event.kind === "arrival" ? stop.arrival_time : stop.departure_time;
+        document.getElementById("nextName").textContent = stop.name.fr;
+        document.getElementById("nextMeta").textContent = `${t("kind." + event.kind)} · ${localizedStatusLabel(stop.status_label)}`;
+        document.getElementById("nextArr").textContent = clock || "--:--";
+        const device = -new Date().getTimezoneOffset();
+        document.getElementById("nextLocal").textContent =
+          state.moroccoOffset != null && device !== state.moroccoOffset
+            ? `= ${localClock(event.when)} your time`
+            : "";
+        document.getElementById("nextCountdown").textContent = humanCountdown(event.when - now);
+      } else {
+        const last = state.stops[state.stops.length - 1];
+        document.getElementById("nextName").textContent = last.name.fr;
+        document.getElementById("nextMeta").textContent = t("next.journeyComplete");
+        document.getElementById("nextArr").textContent = last.arrival_time || "--:--";
+        document.getElementById("nextCountdown").textContent = t("next.arrived");
+      }
     }
   }
 
@@ -3200,12 +3353,61 @@ function tick() {
   if (state.user) updateDistance();
 }
 
+function renderGpsNextStop() {
+  const g = state.onboardGps;
+  if (!g?.active) return;
+  const last = state.stops.length - 1;
+  let index = g.atStop != null
+    ? g.atStop
+    : state.gpsStopDistances.findIndex((distance) => distance != null && distance > g.distance + 100);
+  if (index < 0) index = last;
+  const stop = state.stops[index];
+  if (!stop) return;
+  const atStation = g.atStop != null;
+  const atDestination = index === last;
+  const time = atStation
+    ? (stop.departure_time && stop.departure_time !== "--:--" ? stop.departure_time : stop.arrival_time)
+    : (stop.arrival_time && stop.arrival_time !== "--:--" ? stop.arrival_time : stop.departure_time);
+  const name = stop.name?.fr || t("map.station");
+  document.getElementById("nextName").textContent = name;
+  document.getElementById("nextMeta").textContent = atDestination
+    ? t("next.journeyComplete")
+    : `${t(atStation ? "kind.departure" : "kind.arrival")} · GPS`;
+  document.getElementById("nextArr").textContent = time || "--:--";
+  document.getElementById("nextLocal").textContent = t("next.scheduledRef");
+  const distance = state.gpsStopDistances[index];
+  const ahead = distance != null && g.distance != null ? Math.max(0, distance - g.distance) : null;
+  document.getElementById("nextCountdown").textContent = atDestination
+    ? t("next.arrived")
+    : atStation ? t("next.atStation") : ahead != null ? formatDistance(ahead) : "—";
+  document.getElementById("nextCountdownLabel").textContent = atDestination
+    ? t("next.status")
+    : atStation ? "GPS" : t("next.ahead");
+}
+
 function updateSelectedCountdown(now) {
   const el = document.getElementById("selCountdown");
   if (!el) return;
   if (state.selected == null) { el.textContent = "—"; return; }
   const s = state.stops[state.selected];
   if (!s) { el.textContent = "—"; return; }
+  if (state.onboardGps?.active) {
+    if (state.onboardGps.passed.includes(state.selected)) {
+      el.textContent = t("selected.passed");
+      return;
+    }
+    if (state.onboardGps.atStop === state.selected) {
+      el.textContent = t("selected.gpsAt");
+      return;
+    }
+    const distance = state.gpsStopDistances[state.selected];
+    if (distance != null && state.onboardGps.distance != null) {
+      el.textContent = t("selected.gpsAhead", {
+        distance: formatDistance(Math.max(0, distance - state.onboardGps.distance)),
+      });
+      return;
+    }
+  }
   if (s.arrival_ms && now < s.arrival_ms) {
     el.textContent = t("selected.arrivesIn", { time: humanCountdown(s.arrival_ms - now) });
     return;
@@ -3366,6 +3568,8 @@ async function loadJourney({ train, from, to, date, official, focusStop }) {
     const json = await fetchJson("/api/journey?" + params.toString());
     state.journeyToken += 1;
     state.data = json;
+    state.tripStatus = null;
+    state.gpsWasActive = false;
     state.stops = json.stops;
     state.schedule = json.schedule_points || [];
     state.moroccoOffset = json.utc_offset_minutes ?? null;
@@ -3403,6 +3607,7 @@ async function loadJourney({ train, from, to, date, official, focusStop }) {
     renderSourceBadge();
 
     buildGeometry(json.shape);
+    restoreOnboardGps(currentTripKey());
     renderMap();
     const engine = activeMap();
     if (engine) engine.renderJourney(json);
@@ -3450,7 +3655,11 @@ async function loadJourney({ train, from, to, date, official, focusStop }) {
     loadDestinations();
     updateOnboardUi();
     maybePromptOnboard();
-    if (onboardTripMatchesCurrent()) setTimeout(onboardFocus, 800);
+    syncGpsTripUi();
+    if (onboardTripMatchesCurrent()) {
+      updateOnboardGps();
+      setTimeout(onboardFocus, 800);
+    }
   } catch (e) {
     err.textContent = t("search.error", { error: e.message });
     openSearch();
@@ -3481,7 +3690,8 @@ async function loadTripStatus(force = false) {
     const params = new URLSearchParams({ ...q, live: "1" });
     const json = await fetchJson("/api/trip-status?" + params.toString());
     state.tripStatus = json;
-    renderTripStatus(json);
+    if (gpsEstimate()) renderCurrentTripStatus();
+    else renderTripStatus(json);
     await loadReports();
   } catch (e) {
     const card = document.getElementById("tripStatusCard");
@@ -3498,6 +3708,17 @@ async function loadTripStatus(force = false) {
 function localizedTripLabel(status) {
   if (!status) return t("status.unknown");
   const station = status.station?.name || status.station?.code || "";
+  if (status.gps) {
+    if (status.status === "not_departed") return t("status.gpsNotDeparted", { station });
+    if (status.status === "at_station") return t("status.gpsAt", { station });
+    if (status.status === "arrived") return t("status.gpsArrived", { station });
+    if (status.status === "running" && status.leg) {
+      return t("status.gpsRunning", {
+        from: status.leg.from?.name || "",
+        to: status.leg.to?.name || "",
+      });
+    }
+  }
   if (status.status === "not_departed") return t("status.notDeparted", { station });
   if (status.status === "at_station") return t("status.at", { station });
   if (status.status === "arrived") return t("status.arrived", { station });
@@ -3521,9 +3742,19 @@ function renderTripStatus(status) {
   const fill = document.getElementById("tripStatusFill");
   const meta = document.getElementById("tripStatusMeta");
   const advisory = document.getElementById("tripStatusAdvisory");
+  const modeBadge = document.getElementById("tripStatusModeBadge");
+
+  if (modeBadge) {
+    modeBadge.textContent = status.gps ? t("status.gpsObserved") : t("status.estimate");
+    modeBadge.className = "badge " + (status.gps ? "live" : "unofficial");
+  }
 
   line.textContent = localizedTripLabel(status);
-  if (status.station) {
+  if (status.gps) {
+    where.textContent = t("status.gpsAccuracy", {
+      accuracy: Math.max(1, Math.round(Number(status.gps_accuracy) || 0)),
+    });
+  } else if (status.station) {
     where.textContent = t("status.at", { station: status.station.name || status.station.code });
   } else if (status.leg) {
     where.textContent = `${status.leg.from.name} → ${status.leg.to.name}`;
@@ -3534,7 +3765,15 @@ function renderTripStatus(status) {
   }
 
   const minutes = Number(status.delay_minutes || 0);
-  if (minutes > 0) {
+  if (status.gps) {
+    if (status.delay_source === "gps") {
+      delay.textContent = minutes > 0 ? t("status.gpsDelay", { minutes })
+        : minutes < 0 ? t("status.gpsEarly", { minutes: Math.abs(minutes) })
+        : t("status.gpsOnTime");
+    } else {
+      delay.textContent = t("status.gpsNoStopYet");
+    }
+  } else if (minutes > 0) {
     const source = status.delay_source === "live_board" ? t("status.liveBoard")
       : status.delay_source === "community" ? t("status.communityReport")
       : t("status.estimateSource");
@@ -3545,10 +3784,17 @@ function renderTripStatus(status) {
 
   const pct = Number.isFinite(status.fraction) ? Math.round(status.fraction * 100) : null;
   fill.style.width = pct == null ? "0%" : `${Math.max(0, Math.min(100, pct))}%`;
-  const asOf = status.as_of ? status.as_of.slice(11, 16) : "—";
-  meta.textContent = pct == null
-    ? (status.as_of ? t("status.updated", { time: asOf }) : "")
-    : t("status.updatedWithPct", { pct, time: asOf });
+  if (status.gps) {
+    meta.textContent = pct == null
+      ? ""
+      : t("status.gpsUpdated", { pct, age: Math.max(0, Number(status.gps_age) || 0) });
+  } else {
+    const asOf = status.as_of ? status.as_of.slice(11, 16) : "—";
+    meta.textContent = pct == null
+      ? (status.as_of ? t("status.updated", { time: asOf }) : "")
+      : t("status.updatedWithPct", { pct, time: asOf });
+  }
+  syncTripModeNote(!!status.gps);
 
   const notices = status.advisories || [];
   if (notices.length) {
@@ -3807,6 +4053,418 @@ async function submitReport(event) {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* GPS-observed trip progress (only while "I'm on this trip" is active) */
+/* ------------------------------------------------------------------ */
+
+function currentTripKey() {
+  const q = currentTripQuery();
+  return q ? `${q.train}|${q.from}|${q.to}|${q.date}` : null;
+}
+
+function restoreOnboardGps(tripKey) {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(ONBOARD_GPS_KEY) || "null"); } catch (_) {}
+  state.onboardGps = emptyOnboardGps(tripKey);
+  if (!tripKey || !saved || saved.tripKey !== tripKey) return;
+  state.onboardGps.observations = saved.observations || {};
+  state.onboardGps.passed = Array.isArray(saved.passed) ? saved.passed : [];
+  state.onboardGps.stoppedAt = Array.isArray(saved.stoppedAt) ? saved.stoppedAt : [];
+}
+
+function saveOnboardGpsState() {
+  const g = state.onboardGps;
+  if (!g || !g.tripKey) return;
+  try {
+    localStorage.setItem(ONBOARD_GPS_KEY, JSON.stringify({
+      tripKey: g.tripKey,
+      observations: g.observations,
+      passed: g.passed,
+      stoppedAt: g.stoppedAt,
+    }));
+  } catch (_) {}
+}
+
+function gpsDataSignature(g) {
+  if (!g) return "off";
+  const observations = Object.entries(g.observations || {})
+    .map(([code, value]) => `${code}:${value.arrival ? 1 : 0}${value.departure ? 2 : 0}`)
+    .join(",");
+  return `${g.active ? 1 : 0}|${g.atStop}|${g.passed.join(",")}|${g.stoppedAt.join(",")}|${observations}`;
+}
+
+function gpsDelayForStop(stop, kind, observedMs) {
+  if (!stop || !observedMs) return null;
+  const scheduled = kind === "arrival"
+    ? (stop.arrival_ms ?? stop.departure_ms)
+    : (stop.departure_ms ?? stop.arrival_ms);
+  if (!Number.isFinite(scheduled)) return null;
+  return Math.round((observedMs - scheduled) / 60000);
+}
+
+function gpsCurrentDelay(g) {
+  const observations = g?.observations || {};
+  if (g?.atStop != null) {
+    const stop = state.stops[g.atStop];
+    const obs = stop ? observations[stop.code] : null;
+    const minutes = obs?.departureDelay ?? obs?.arrivalDelay;
+    if (minutes != null) return { minutes, stop: g.atStop };
+  }
+  for (let i = (g?.passed || []).length - 1; i >= 0; i--) {
+    const index = g.passed[i];
+    const stop = state.stops[index];
+    const obs = stop ? observations[stop.code] : null;
+    if (obs?.departureDelay != null) return { minutes: obs.departureDelay, stop: index };
+  }
+  for (let i = state.stops.length - 1; i >= 0; i--) {
+    const obs = observations[state.stops[i].code];
+    const minutes = obs?.departureDelay ?? obs?.arrivalDelay;
+    if (minutes != null) return { minutes, stop: i };
+  }
+  return null;
+}
+
+function recordGpsDeparture(g, index, now) {
+  if (index == null || index >= state.stops.length - 1) return;
+  const stop = state.stops[index];
+  const distance = state.gpsStopDistances[index];
+  if (!stop || distance == null || g.distance <= distance + GPS_DEPART_MARGIN_M) return;
+  const obs = g.observations[stop.code] || (g.observations[stop.code] = {});
+  if (obs.departure) return;
+  obs.departure = now;
+  obs.departureDelay = gpsDelayForStop(stop, "departure", now);
+}
+
+function updateGpsStops(g, now) {
+  const distances = state.gpsStopDistances;
+  const stops = state.stops;
+  const last = stops.length - 1;
+  if (!last) return;
+  const freshSpeed = state.gpsSpeed != null && now - state.speedUpdatedAt < 20000
+    ? state.gpsSpeed
+    : null;
+  const slowEnoughToStop = freshSpeed == null || freshSpeed < 35;
+
+  g.atStop = null;
+  let best = GPS_STOP_RADIUS_M;
+  for (let i = 0; i < distances.length; i++) {
+    const distance = distances[i];
+    if (distance == null) continue;
+    const difference = Math.abs(g.distance - distance);
+    if (difference <= best && slowEnoughToStop) {
+      best = difference;
+      g.atStop = i;
+    }
+  }
+
+  if (g.atStop != null) {
+    if (g.lastStopIndex != null && g.lastStopIndex !== g.atStop) {
+      recordGpsDeparture(g, g.lastStopIndex, now);
+    }
+    g.lastStopIndex = g.atStop;
+    const stop = stops[g.atStop];
+    if (!g.stoppedAt.includes(stop.code)) g.stoppedAt.push(stop.code);
+    if (g.atStop > 0 && g.atStop < last) {
+      const obs = g.observations[stop.code] || (g.observations[stop.code] = {});
+      if (!obs.arrival) {
+        obs.arrival = now;
+        obs.arrivalDelay = gpsDelayForStop(stop, "arrival", now);
+      }
+    }
+  } else if (g.lastStopIndex != null) {
+    recordGpsDeparture(g, g.lastStopIndex, now);
+  }
+
+  g.passed = [];
+  for (let i = 0; i < distances.length; i++) {
+    const distance = distances[i];
+    if (distance == null) continue;
+    const passed = i === last
+      ? g.distance >= distance - 100
+      : g.distance > distance + GPS_PASSED_MARGIN_M;
+    if (!passed) continue;
+    g.passed.push(i);
+    if (i === last) {
+      const stop = stops[i];
+      const obs = g.observations[stop.code] || (g.observations[stop.code] = {});
+      if (!obs.arrival) {
+        obs.arrival = now;
+        obs.arrivalDelay = gpsDelayForStop(stop, "arrival", now);
+      }
+    }
+  }
+}
+
+function updateOnboardGps(now = Date.now()) {
+  const tripKey = currentTripKey();
+  if (!onboardTripMatchesCurrent() || !tripKey) {
+    if (state.onboardGps?.active) {
+      state.onboardGps.active = false;
+      state.onboardGps.reason = "not_onboard";
+      syncGpsTripUi();
+    }
+    updateOnboardGpsHint();
+    return;
+  }
+  if (state.onboardGps.tripKey !== tripKey) restoreOnboardGps(tripKey);
+  const g = state.onboardGps;
+  if (!state.user || !state.gpsFix || !state.shape.length) {
+    g.reason = "no_fix";
+    if (g.active && now - g.lastValidAt > GPS_LOST_MS) {
+      g.active = false;
+      syncGpsTripUi();
+    }
+    updateOnboardGpsHint();
+    return;
+  }
+
+  const age = now - state.gpsFix.t;
+  const accuracy = Number(state.gpsAccuracy);
+  const projected = projectOnRoute(state.user[0], state.user[1]);
+  const offset = projected ? projected.offset : Infinity;
+  const accuracyLimit = Number.isFinite(accuracy) ? accuracy : GPS_MAX_ACCURACY_M;
+  const offsetLimit = Math.max(150, Math.min(400, accuracyLimit * 2));
+  const valid = age <= GPS_MAX_AGE_MS
+    && Number.isFinite(accuracy)
+    && accuracy <= GPS_MAX_ACCURACY_M
+    && !!projected
+    && offset <= offsetLimit;
+
+  if (!valid) {
+    g.reason = age > GPS_MAX_AGE_MS ? "stale"
+      : Number.isFinite(accuracy) && accuracy > GPS_MAX_ACCURACY_M ? "weak"
+      : "off_route";
+    if (!g.invalidSince) g.invalidSince = now;
+    const grace = g.reason === "stale" ? GPS_LOST_MS : 6000;
+    const lost = g.reason === "stale"
+      ? now - g.lastValidAt > grace
+      : now - g.invalidSince > grace;
+    if (g.active && lost) {
+      g.active = false;
+      syncGpsTripUi();
+    }
+    updateOnboardGpsHint();
+    return;
+  }
+
+  g.active = true;
+  g.reason = "active";
+  g.lastValidAt = now;
+  g.invalidSince = 0;
+  g.updatedAt = now;
+  g.accuracy = accuracy;
+  g.offset = offset;
+  g.distance = projected.distance;
+  g.fraction = state.gpsTotalDistance ? projected.distance / state.gpsTotalDistance : 0;
+  g.point = projected.point;
+
+  const before = gpsDataSignature(g);
+  updateGpsStops(g, now);
+  if (gpsDataSignature(g) !== before) saveOnboardGpsState();
+  syncGpsTripUi();
+}
+
+function gpsEstimate(now = Date.now()) {
+  const g = state.onboardGps;
+  if (!g?.active || g.distance == null || !state.gpsTotalDistance) return null;
+  const last = state.stops.length - 1;
+  const fraction = Math.max(0, Math.min(1, g.distance / state.gpsTotalDistance));
+  const base = {
+    gps: true,
+    accuracy: g.accuracy,
+    updatedAt: g.updatedAt,
+    delay: gpsCurrentDelay(g),
+    fraction,
+  };
+  const stationAt = (index) => {
+    const stop = state.stops[index];
+    if (!stop) return null;
+    return { code: stop.code, name: stop.name?.fr || stop.code, lat: stop.lat, lon: stop.lon };
+  };
+  const legAt = (index) => {
+    const from = stationAt(index), to = stationAt(index + 1);
+    if (!from || !to) return null;
+    return { from, to, departure: state.stops[index]?.departure || null, arrival: state.stops[index + 1]?.arrival || null };
+  };
+
+  if (g.atStop != null) {
+    const stop = state.stops[g.atStop];
+    const point = stop.lat != null ? [stop.lat, stop.lon] : g.point;
+    if (g.atStop === last) {
+      return { ...base, status: "arrived", station: stationAt(g.atStop), stationIndex: g.atStop, point, fraction: 1 };
+    }
+    return {
+      ...base,
+      status: "at_station",
+      station: stationAt(g.atStop),
+      stationIndex: g.atStop,
+      next_station: stationAt(g.atStop + 1),
+      point,
+    };
+  }
+
+  const firstDistance = state.gpsStopDistances[0] ?? 0;
+  if (g.distance <= firstDistance + 100) {
+    return {
+      ...base,
+      status: "not_departed",
+      station: stationAt(0),
+      stationIndex: 0,
+      next_station: stationAt(1),
+      point: state.shape[0],
+      fraction: 0,
+    };
+  }
+  if (g.distance >= state.gpsTotalDistance - 100) {
+    return {
+      ...base,
+      status: "arrived",
+      station: stationAt(last),
+      stationIndex: last,
+      point: state.shape[state.shape.length - 1],
+      fraction: 1,
+    };
+  }
+
+  let next = state.gpsStopDistances.findIndex((distance) => distance != null && distance > g.distance);
+  if (next < 0) next = last;
+  const leg = Math.max(0, Math.min(last - 1, next - 1));
+  return {
+    ...base,
+    status: "running",
+    leg: legAt(leg),
+    legIndex: leg,
+    next_station: stationAt(next),
+    point: g.point,
+  };
+}
+
+function currentEstimate(now = Date.now()) {
+  return gpsEstimate(now) || scheduledAt(now);
+}
+
+function gpsObservedTime(ms) {
+  return ms ? moroccoClock(ms).slice(0, 5) : "";
+}
+
+function gpsDelayText(minutes) {
+  if (minutes == null) return "";
+  if (minutes === 0) return t("stop.gpsOnTime");
+  const sign = minutes > 0 ? "+" : "−";
+  return t("stop.gpsDelay", { sign, minutes: Math.abs(minutes) });
+}
+
+function formatGpsObservation(obs) {
+  if (!obs) return "";
+  const bits = [];
+  if (obs.arrival) bits.push(t("stop.gpsArrival", { time: gpsObservedTime(obs.arrival) }));
+  if (obs.departure) bits.push(t("stop.gpsDeparture", { time: gpsObservedTime(obs.departure) }));
+  const delay = obs.departureDelay ?? obs.arrivalDelay;
+  if (delay != null) bits.push(gpsDelayText(delay));
+  return bits.join(" · ");
+}
+
+function syncTripModeNote(gps) {
+  const note = document.getElementById("tripStatusNote");
+  if (note) note.textContent = gps ? t("status.gpsNote") : t("status.note");
+}
+
+function renderGpsTripStatus(est) {
+  const g = state.onboardGps;
+  const delay = est.delay;
+  renderTripStatus({
+    status: est.status,
+    status_label: "",
+    station: est.station || null,
+    next_station: est.next_station || null,
+    leg: est.leg || null,
+    fraction: est.fraction,
+    delay_minutes: delay ? delay.minutes : 0,
+    delay_source: delay ? "gps" : "none",
+    as_of: new Date(est.updatedAt || Date.now()).toISOString(),
+    gps: true,
+    gps_accuracy: est.accuracy,
+    gps_age: Math.max(0, Math.round((Date.now() - (est.updatedAt || Date.now())) / 1000)),
+    advisories: state.tripStatus?.advisories || [],
+  });
+  updateJourneyProgress(est);
+  updateRouteProgress(est);
+  syncTripModeNote(true);
+}
+
+function renderCurrentTripStatus(now = Date.now()) {
+  const est = gpsEstimate(now);
+  if (est) {
+    state.gpsWasActive = true;
+    renderGpsTripStatus(est);
+    return;
+  }
+  if (state.gpsWasActive) {
+    state.gpsWasActive = false;
+    if (state.tripStatus) {
+      renderTripStatus(state.tripStatus);
+    } else {
+      renderTripStatus({
+        status: "unknown",
+        status_label: "",
+        station: null,
+        leg: null,
+        fraction: null,
+        delay_source: "none",
+        as_of: new Date().toISOString(),
+        gps: false,
+      });
+      const line = document.getElementById("tripStatusLine");
+      if (line) line.textContent = t("status.gpsLost");
+    }
+  }
+}
+
+function syncGpsTripUi() {
+  const g = state.onboardGps;
+  const active = !!g?.active;
+  const signature = gpsDataSignature(g);
+  if (signature !== state.gpsUiSignature) {
+    state.gpsUiSignature = signature;
+    if (state.data) renderStops();
+    if (state.selected != null) renderSelectedCard();
+  }
+  const stopsBadge = document.getElementById("stopsGpsBadge");
+  if (stopsBadge) stopsBadge.hidden = !active;
+  const legend = document.getElementById("legendTrain");
+  if (legend) legend.textContent = active ? t("legend.gpsTrain") : t("legend.scheduled");
+  updateOnboardGpsHint();
+  renderCurrentTripStatus();
+}
+
+function updateOnboardGpsHint() {
+  const hint = document.getElementById("onboardGpsHint");
+  if (!hint) return;
+  if (!onboardTripMatchesCurrent()) {
+    hint.hidden = true;
+    return;
+  }
+  hint.hidden = false;
+  const g = state.onboardGps;
+  const text = document.getElementById("onboardGpsHintText");
+  const button = document.getElementById("onboardGpsEnable");
+  let message = t("status.gpsWaiting");
+  let showButton = false;
+  if (g?.active) message = t("onboard.gpsFollowing", { train: state.onboard?.train || "" });
+  else if (!state.user) {
+    if (state.watchId != null) {
+      message = t("gps.locating");
+    } else {
+      message = t("onboard.gpsHint");
+      showButton = true;
+    }
+  } else if (g?.reason === "off_route") message = t("status.gpsOffRoute");
+  else if (g?.reason === "weak") message = t("status.gpsWeak");
+  else if (g?.reason === "stale") message = t("status.gpsWaiting");
+  if (text) text.textContent = message;
+  if (button) button.hidden = !showButton;
+}
+
 function onboardTripMatchesCurrent() {
   const q = currentTripQuery();
   const saved = state.onboard;
@@ -3833,6 +4491,7 @@ function updateOnboardUi() {
   if (prompt) {
     prompt.hidden = active || !state.onboardPromptReady || state.onboardPromptDismissed;
   }
+  updateOnboardGpsHint();
 }
 
 function activateOnboard() {
@@ -3846,8 +4505,12 @@ function activateOnboard() {
     toName: destination?.name?.fr || q.to,
   };
   localStorage.setItem("oncf:onboard", JSON.stringify(state.onboard));
+  restoreOnboardGps(currentTripKey());
+  if (!state.user && state.watchId == null) enableGps();
   state.onboardPromptReady = false;
   updateOnboardUi();
+  updateOnboardGps();
+  syncGpsTripUi();
   loadTripStatus(true);
   setTimeout(onboardFocus, 350);
   showBanner(t("onboard.following", { train: q.train }), 5500);
@@ -3856,8 +4519,16 @@ function activateOnboard() {
 function leaveOnboard() {
   state.onboard = null;
   state.onboardPromptReady = false;
+  if (state.onboardGps) {
+    state.onboardGps.active = false;
+    state.onboardGps.reason = "not_onboard";
+  }
+  state.gpsWasActive = false;
   localStorage.removeItem("oncf:onboard");
   updateOnboardUi();
+  syncGpsTripUi();
+  if (state.tripStatus) renderTripStatus(state.tripStatus);
+  else syncTripModeNote(false);
   showBanner(t("onboard.off"), 3500);
 }
 
@@ -3881,6 +4552,7 @@ function maybePromptOnboard() {
 
 function onboardPoint(est) {
   if (!est) return null;
+  if (est.gps && est.point) return est.point;
   if (est.status === "running" && est.point) return est.point;
   if (est.status === "at_station" && state.stops[est.station]) {
     const stop = state.stops[est.station];
@@ -3899,7 +4571,7 @@ function onboardPoint(est) {
 
 function onboardFocus() {
   if (!onboardTripMatchesCurrent()) return;
-  const est = scheduledAt(Date.now());
+  const est = currentEstimate(Date.now());
   const point = onboardPoint(est);
   if (!point) return;
   const engine = activeMap();
@@ -4343,17 +5015,22 @@ function enableGps({ fly = false } = {}) {
     applyUserPosition,
     (err) => {
       state.pendingLocate = false;
+      state.watchId = null;
       badge.textContent = err.code === 1 ? t("gps.permissionDenied") : t("gps.unavailable");
       badge.className = "badge";
       const locate = document.getElementById("locateBtn");
       if (locate) locate.textContent = t("gps.retry");
+      updateOnboardGpsHint();
     },
     { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }
   );
+  updateOnboardGpsHint();
 }
 
 document.getElementById("locateBtn").onclick = () => enableGps({ fly: true });
 document.getElementById("gpsBadge").onclick = () => enableGps({ fly: true });
+const onboardGpsEnable = document.getElementById("onboardGpsEnable");
+if (onboardGpsEnable) onboardGpsEnable.onclick = () => enableGps({ fly: false });
 document.getElementById("fitBtn").onclick = () => {
   const engine = activeMap();
   if (engine) engine.fitRoute();
@@ -4820,6 +5497,12 @@ function refreshLocalizedUi() {
   updateRouteLegend();
   refreshMapLocale();
   updateOnboardUi();
+  syncGpsTripUi();
+  if (state.data) {
+    renderStops();
+    if (state.selected != null) renderSelectedCard();
+  }
+  if (state.tripStatus && !gpsEstimate()) renderTripStatus(state.tripStatus);
   renderSourceBadge();
   const trainChip = document.getElementById("trainChip");
   if (trainChip && state.data) {
