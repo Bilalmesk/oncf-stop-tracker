@@ -9,6 +9,10 @@
   "use strict";
 
   const tr = (key, fallback) => (typeof t === "function" ? t(key) : fallback);
+  const reducedMotion = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const fitPadding = () => window.matchMedia("(max-width: 600px)").matches
+    ? { top: 66, bottom: 44, left: 84, right: 48 }
+    : 90;
 
   // MapLibre needs this plugin to shape Arabic: without it the letters are
   // drawn disconnected and in visual order. Lazy loading only fetches it when
@@ -655,13 +659,18 @@
       label.className = "journey-end-role";
       label.textContent = role === "origin" ? tr("map.start", "Start") : tr("map.end", "End");
       const name = document.createElement("span");
-      name.textContent = (stop.name && (stop.name.fr || stop.name)) || tr("map.station", "Station");
+      name.className = "journey-end-name";
+      const language = typeof currentLang === "function" ? currentLang() : "fr";
+      const stopName = (stop.name && (stop.name[language] || stop.name.fr || stop.name)) || tr("map.station", "Station");
+      name.textContent = stopName;
+      element.dataset.stopCode = stop.code || "";
       element.append(label, name);
-      journeyEndMarkers.push(
-        new maplibregl.Marker({ element, anchor: "bottom", offset: [0, -18] })
-          .setLngLat([stop.lon, stop.lat])
-          .addTo(map)
-      );
+      const marker = new maplibregl.Marker({ element, anchor: "bottom", offset: [0, -18] })
+        .setLngLat([stop.lon, stop.lat])
+        .addTo(map);
+      element.setAttribute("role", "img");
+      element.setAttribute("aria-label", `${label.textContent}: ${stopName}`);
+      journeyEndMarkers.push(marker);
     };
     add(origin, "origin");
     add(destination, "destination");
@@ -698,7 +707,7 @@
         (acc, [lat, lon]) => acc.extend([lon, lat]),
         new maplibregl.LngLatBounds([data.shape[0][1], data.shape[0][0]], [data.shape[0][1], data.shape[0][0]])
       );
-      map.fitBounds(bounds, { padding: 90, duration: 700 });
+      map.fitBounds(bounds, { padding: fitPadding(), duration: reducedMotion() ? 0 : 700 });
     }
   }
 
@@ -715,11 +724,15 @@
       });
     }
     if (fly) {
-      map.flyTo({
-        center: [stop.lon, stop.lat],
-        zoom: Math.max(map.getZoom(), 10),
-        duration: 700,
-      });
+      if (reducedMotion()) {
+        map.jumpTo({ center: [stop.lon, stop.lat], zoom: Math.max(map.getZoom(), 10) });
+      } else {
+        map.flyTo({
+          center: [stop.lon, stop.lat],
+          zoom: Math.max(map.getZoom(), 10),
+          duration: 700,
+        });
+      }
     }
   }
 
@@ -752,7 +765,7 @@
 
   function fitMorocco() {
     if (!map) return;
-    map.fitBounds(MOROCCO_BOUNDS, { padding: 20, duration: 700 });
+    map.fitBounds(MOROCCO_BOUNDS, { padding: 20, duration: reducedMotion() ? 0 : 700 });
   }
 
   function fitRoute() {
@@ -764,12 +777,14 @@
     }
     const bounds = new maplibregl.LngLatBounds([shape[0][1], shape[0][0]], [shape[0][1], shape[0][0]]);
     for (const [lat, lon] of shape) bounds.extend([lon, lat]);
-    map.fitBounds(bounds, { padding: 90, duration: 700 });
+    map.fitBounds(bounds, { padding: fitPadding(), duration: reducedMotion() ? 0 : 700 });
   }
 
   function toggle3D() {
     if (!map) return;
-    map.easeTo({ pitch: map.getPitch() > 10 ? 0 : 55, duration: 600 });
+    const pitch = map.getPitch() > 10 ? 0 : 55;
+    if (reducedMotion()) map.jumpTo({ pitch });
+    else map.easeTo({ pitch, duration: 600 });
   }
 
   function styleFor(name) {
@@ -789,9 +804,11 @@
     installed = false;
     map.setStyle(styleFor(target));
     if (target === "3d") {
-      map.easeTo({ pitch: 55, bearing: -20, duration: 700 });
+      if (reducedMotion()) map.jumpTo({ pitch: 55, bearing: -20 });
+      else map.easeTo({ pitch: 55, bearing: -20, duration: 700 });
     } else if (map.getPitch() > 0 || map.getBearing() !== 0) {
-      map.easeTo({ pitch: 0, bearing: 0, duration: 500 });
+      if (reducedMotion()) map.jumpTo({ pitch: 0, bearing: 0 });
+      else map.easeTo({ pitch: 0, bearing: 0, duration: 500 });
     }
 
     // setStyle does not always emit style.load in time; install once the map

@@ -2,7 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+<meta name="description" content="Live ONCF train map for Morocco: scheduled stop times, live station departure boards, network map and GPS-observed trip progress." />
+<meta name="theme-color" content="#0d1117" />
+<meta name="color-scheme" content="dark" />
+<meta property="og:title" content="ONCF Live Map" />
+<meta property="og:description" content="Live ONCF train map for Morocco: scheduled stop times, live station departure boards, network map and GPS-observed trip progress." />
+<meta property="og:type" content="website" />
 <title>ONCF Live Map</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚆</text></svg>" />
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -15,17 +21,23 @@
   }
   * { box-sizing: border-box; }
   :root { color-scheme: dark; }
-  html, body { height: 100%; margin: 0; }
-  body { background: var(--bg); color: var(--text); font: 14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; overflow: hidden; }
-  button, input, select { font: inherit; color: inherit; }
-  #app { display: grid; grid-template-rows: auto 1fr; height: 100%; }
+  html, body { height: 100%; margin: 0; overscroll-behavior-y: none; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { background: var(--bg); color: var(--text); font: 14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; overflow: hidden;
+    -webkit-tap-highlight-color: transparent; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button, a, label, .stop { touch-action: manipulation; }
+  button, [role="button"], .chip, .stop { user-select: none; -webkit-user-select: none; }
+  body:has(dialog[open]) { overflow: hidden; }
+  #app { display: grid; grid-template-rows: auto 1fr; height: 100%; height: 100dvh; }
 
-  header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 16px;
+  header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
     background: var(--panel); border-bottom: 1px solid var(--line); z-index: 1200; min-width: 0; }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: .2px; }
+  .brand { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 14px; font-weight: 650; letter-spacing: .2px; }
   .brand .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 12px var(--amber); }
   .train-chip { background: var(--amber-soft); color: var(--amber); border: 1px solid #5a3d13;
-    padding: 3px 10px; border-radius: 999px; font-weight: 650; }
+    padding: 3px 10px; border-radius: 999px; font-weight: 650; white-space: nowrap; }
   .product-chip { padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 12px;
     color: #fff; background: #4a5568; white-space: nowrap; }
   .badge { font-size: 11px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line);
@@ -34,16 +46,21 @@
   .badge.unofficial { color: var(--amber); border-color: #4a3410; background: #201607; }
   .progress { height: 6px; background: #0f151d; border: 1px solid var(--line);
     border-radius: 999px; overflow: hidden; margin: 6px 0 4px; }
-  .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #f0a02a, #e82030);
-    transition: width .8s linear; }
+  .progress-fill { height: 100%; width: 100%; background: var(--amber);
+    transform: scaleX(0); transform-origin: left center;
+    transition: transform .8s var(--ease-out, cubic-bezier(.23,1,.32,1)); }
   .badge.live { color: var(--blue); border-color: #16324f; background: #0b1c2c; font-variant-numeric: tabular-nums; }
   .spacer { flex: 1; }
 
   .btn { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
     padding: 7px 12px; cursor: pointer; transition: .15s; }
-  .btn:hover { border-color: #3a465a; background: #202a37; }
+  @media (hover: hover) and (pointer: fine) {
+    .btn:hover { border-color: #3a465a; background: #202a37; }
+  }
   .btn.primary { background: var(--amber); color: #1a1206; border-color: var(--amber); font-weight: 650; }
-  .btn.primary:hover { filter: brightness(1.07); }
+  @media (hover: hover) and (pointer: fine) {
+    .btn.primary:hover { filter: brightness(1.07); }
+  }
   .btn.ghost { background: transparent; }
   .btn:disabled { opacity: .45; cursor: not-allowed; }
   .btn.small { padding: 5px 9px; font-size: 12px; border-radius: 8px; }
@@ -56,6 +73,7 @@
   .trip-strip { display: flex; align-items: center; gap: 8px; overflow-x: auto; min-width: 0;
     max-width: min(56vw, 760px); scrollbar-width: none; }
   .trip-strip::-webkit-scrollbar { display: none; }
+  .trip-strip > * { flex: 0 0 auto; }
   .live-jump { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
   .plan-short { display: none; }
   .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green);
@@ -63,7 +81,9 @@
   @keyframes livePulse { 50% { opacity: .45; } }
   #gpsBadge { cursor: pointer; }
   #gpsBadge:not(.live) { background: transparent; }
-  #gpsBadge:hover { border-color: var(--amber); color: var(--amber); }
+  @media (hover: hover) and (pointer: fine) {
+    #gpsBadge:hover { border-color: var(--amber); color: var(--amber); }
+  }
   .tools-menu { position: relative; }
   .tools-menu > summary { list-style: none; display: inline-flex; align-items: center; gap: 6px;
     user-select: none; }
@@ -140,26 +160,33 @@
   #panel { grid-column: 2; grid-row: 1; }
   #panel { background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; z-index: 1100; }
   .panel-scroll { overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+  .panel-scroll, .settings-body, .traffic-text, #departuresBody, .dest-list, .combo-list, .svc-list,
+  .map-find-results, .dialog { overscroll-behavior: contain; }
   /* Active-trip information rises above the always-on cards. */
   #alertBanner { order: 0; }
+  #tripStatusCard { order: 5; }
   #quickCard { order: 10; }
-  .live-note { order: 20; }
-  #nextCard { order: 30; }
-  #speedCard { order: 32; }
-  #selectedCard { order: 35; }
-  #stopsCard { order: 40; }
-  #departuresCard { order: 50; }
-  #trafficCard { order: 60; }
-  body.trip-active #quickCard { order: 65; }
-  #legendCard { order: 70; }
-  #sourcesCard { order: 80; }
+  #nextCard { order: 10; }
+  #speedCard { order: 12; }
+  #selectedCard { order: 15; }
+  #stopsCard { order: 20; }
+  #departuresCard { order: 30; }
+  #trafficCard { order: 40; }
+  #destinationsCard { order: 50; }
+  body.trip-active #quickCard { order: 60; }
+  .live-note { order: 70; }
+  #punctualityCard { order: 72; }
+  #legendCard { order: 80; }
+  #sourcesCard { order: 90; }
   .card { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
   .card h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
   .speed-main { display: flex; align-items: baseline; gap: 6px; }
   .speed-value { font-size: 34px; line-height: 1; font-weight: 750; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
   .speed-unit { font-size: 12px; color: var(--muted); }
   .speed-bar { height: 6px; margin: 10px 0 8px; border-radius: 999px; overflow: hidden; background: var(--line); }
-  .speed-fill { height: 100%; width: 0; background: linear-gradient(90deg, #3fb950, #f0a02a, #f85149); transition: width .35s ease; }
+  .speed-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #3fb950, #f0a02a, #f85149);
+    transform: scaleX(0); transform-origin: left center;
+    transition: transform .35s var(--ease-out, cubic-bezier(.23,1,.32,1)); }
 
   .quick-start { background: linear-gradient(155deg, #202b39 0%, #171f2a 52%, #151b23 100%);
     border-color: #344459; }
@@ -204,13 +231,23 @@
   .journey-notes { margin-top: 8px; font-size: 11px; color: var(--muted); }
   .journey-notes summary { cursor: pointer; color: var(--muted); }
   .journey-notes #journeyNotes { margin-top: 5px; display: flex; flex-direction: column; gap: 4px; }
-  .stop { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; align-items: center;
-    padding: 7px 8px; border-radius: 9px; cursor: pointer; border: 1px solid transparent; }
-  .stop:hover { background: #1b2431; }
+  .stop { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 8px; align-items: center;
+    width: 100%; padding: 7px 8px; border-radius: 9px; cursor: pointer; border: 1px solid transparent;
+    background: transparent; color: inherit; font: inherit; text-align: start; }
+  .stop-main { min-width: 0; }
+  .stop-main .name { display: block; overflow-wrap: anywhere; }
+  .stop-main .small { display: block; }
+  .stop .times { display: flex; flex-direction: column; align-items: flex-end; }
+  .stop .times > span { display: block; }
+  @media (hover: hover) and (pointer: fine) {
+    .stop:hover { background: #1b2431; }
+  }
   .stop.active { background: var(--amber-soft); border-color: #5a3d13; }
-  .stop .seq { color: var(--muted); font-size: 11px; text-align: right; }
+  .stop .seq { color: var(--muted); font-size: 11px; text-align: end; }
   .stop .name { font-weight: 550; }
-  .stop .times { text-align: right; font-size: 12px; }
+  .stop .times { text-align: end; font-size: 12px; }
+  [dir="rtl"] .stop .times { align-items: flex-start; }
+  [dir="rtl"] .progress-fill, [dir="rtl"] .speed-fill { transform-origin: right center; }
   .stop .dur { color: var(--amber); }
   .stop.passed { opacity: .55; }
   .stop.current { background: rgba(63,185,80,.10); border-color: rgba(63,185,80,.45); }
@@ -232,7 +269,9 @@
   .traffic-actions { display: flex; gap: 12px; align-items: center; margin-top: 6px; }
   .traffic-actions a { color: var(--amber); text-decoration: none; font-size: 12px;
     white-space: nowrap; }
-  .traffic-actions a:hover { text-decoration: underline; }
+  @media (hover: hover) and (pointer: fine) {
+    .traffic-actions a:hover { text-decoration: underline; }
+  }
   .departures-search { display: flex; gap: 8px; align-items: center; }
   .departures-search .combo { flex: 1; min-width: 0; }
   #departuresBody { max-height: 340px; overflow-y: auto; padding-right: 4px; }
@@ -251,9 +290,11 @@
   .departure-badge.medium { color: #ffb020; border-color: #5a3d13; background: #2a1e0c; }
   .departure-badge.high { color: var(--red); border-color: #5c2626; background: #2b1a1a; }
   .departure-product { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
-  .link-btn { background: none; border: 0; color: var(--amber); padding: 0; cursor: pointer;
-    font-size: 12px; white-space: nowrap; }
-  .link-btn:hover { text-decoration: underline; }
+  .link-btn { background: none; border: 0; color: var(--amber); padding: 2px 0; cursor: pointer;
+    font-size: 12px; white-space: nowrap; display: inline-flex; align-items: center; min-height: 24px; }
+  @media (hover: hover) and (pointer: fine) {
+    .link-btn:hover { text-decoration: underline; }
+  }
   .link-btn:disabled { color: var(--muted); cursor: default; text-decoration: none; }
   .honesty { padding: 10px 12px; border-radius: 10px; font-size: 12px;
     background: #1a2330; border: 1px solid #2b3a4d; color: #a9bacd; }
@@ -278,11 +319,19 @@
   .source-note { color: var(--muted); font-size: 11px; margin-top: 2px; }
 
   /* ---------- search dialog ---------- */
-  .overlay { position: fixed; inset: 0; background: rgba(4,7,11,.72); backdrop-filter: blur(3px);
-    display: none; place-items: center; z-index: 3000; padding: 18px; }
-  .overlay.show { display: grid; }
+  dialog.overlay { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none;
+    margin: 0; padding: 18px; border: 0; background: transparent; color: var(--text); z-index: 3000; }
+  dialog.overlay[open] { display: grid; place-items: center; }
+  dialog.overlay::backdrop { background: rgba(4,7,11,.72); backdrop-filter: blur(3px); }
+  dialog.overlay:modal { overscroll-behavior: contain; }
   .dialog { width: min(720px, 100%); max-height: 92vh; overflow-y: auto; background: var(--panel);
     border: 1px solid #2f3b4d; border-radius: 18px; box-shadow: 0 30px 80px rgba(0,0,0,.55); }
+  .visually-hidden { position: absolute !important; width: 1px !important; height: 1px !important;
+    padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip-path: inset(50%) !important;
+    white-space: nowrap !important; border: 0 !important; }
+  .error-details { margin-top: 6px; font-size: 10px; color: var(--muted); }
+  .error-details summary { cursor: pointer; color: var(--muted); }
+  .error-details > div { margin-top: 3px; overflow-wrap: anywhere; line-height: 1.35; }
   .dialog-head { display: flex; align-items: center; justify-content: space-between;
     padding: 16px 18px; border-bottom: 1px solid var(--line); }
   .dialog-head h2 { margin: 0; font-size: 16px; letter-spacing: .2px; }
@@ -329,7 +378,10 @@
   .dest-item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
     background: #0f151d; border: 1px solid var(--line); border-radius: 10px; padding: 7px 8px;
     color: var(--text); cursor: pointer; font: inherit; }
-  .dest-item:hover, .dest-item:focus-visible { border-color: var(--amber); }
+  .dest-item:focus-visible { border-color: var(--amber); }
+  @media (hover: hover) and (pointer: fine) {
+    .dest-item:hover { border-color: var(--amber); }
+  }
   .dest-name { font-weight: 600; font-size: 12px; }
   .dest-meta { margin-left: auto; text-align: right; font-size: 10px; color: var(--muted); white-space: nowrap; }
   .dest-sub { font-size: 10px; color: var(--muted); }
@@ -341,7 +393,9 @@
   .route-row.two-col { grid-template-columns: 1fr 1fr; }
   .swap-btn { height: 38px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line);
     cursor: pointer; font-size: 16px; }
-  .swap-btn:hover { border-color: var(--amber); color: var(--amber); }
+  @media (hover: hover) and (pointer: fine) {
+    .swap-btn:hover { border-color: var(--amber); color: var(--amber); }
+  }
 
   .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
   .field > label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
@@ -350,18 +404,23 @@
   .combo input { width: 100%; background: #0f151d; border: 1px solid var(--line); border-radius: 10px;
     padding: 9px 34px 9px 10px; outline: none; }
   .combo input:focus { border-color: var(--amber); box-shadow: 0 0 0 3px rgba(240,160,42,.12); }
-  .combo .clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
-    width: 22px; height: 22px; border: 0; border-radius: 6px; background: transparent; color: var(--muted);
+  .combo .clear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+    width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--muted);
     cursor: pointer; display: none; }
   .combo.filled .clear { display: block; }
-  .combo .clear:hover { background: #263040; color: var(--text); }
+  @media (hover: hover) and (pointer: fine) {
+    .combo .clear:hover { background: #263040; color: var(--text); }
+  }
   .combo-list { position: absolute; left: 0; right: 0; top: calc(100% + 5px); max-height: 340px;
     overflow-y: auto; background: #111822; border: 1px solid #33415a; border-radius: 12px;
     box-shadow: 0 18px 40px rgba(0,0,0,.5); padding: 4px; display: none; z-index: 20; }
   .combo-list.open { display: block; }
   .combo-opt { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 8px 9px;
     border-radius: 8px; cursor: pointer; }
-  .combo-opt:hover, .combo-opt.active { background: #1d2836; }
+  .combo-opt.active { background: #1d2836; }
+  @media (hover: hover) and (pointer: fine) {
+    .combo-opt:hover { background: #1d2836; }
+  }
   .combo-opt .lbl { font-weight: 550; }
   .combo-opt .sub { color: var(--muted); font-size: 11px; }
   .combo-opt .tag { font-size: 10px; color: var(--amber); align-self: center; white-space: nowrap; }
@@ -375,7 +434,10 @@
   .chip { background: #0f151d; border: 1px solid var(--line); border-radius: 999px;
     padding: 6px 10px; font-size: 12px; cursor: pointer; transition: .15s;
     max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .chip:hover, .chip.active { border-color: var(--amber); color: var(--amber); background: var(--amber-soft); }
+  .chip.active { border-color: var(--amber); color: var(--amber); background: var(--amber-soft); }
+  @media (hover: hover) and (pointer: fine) {
+    .chip:hover { border-color: var(--amber); color: var(--amber); background: var(--amber-soft); }
+  }
   .quick-picks { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: -2px; }
   .quick-picks .quick-label { margin: 0; white-space: nowrap; }
   .field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
@@ -388,7 +450,9 @@
   .svc { display: grid; grid-template-columns: 74px 1fr auto; gap: 10px; align-items: center;
     background: #0f151d; border: 1px solid var(--line); border-radius: 10px; padding: 10px 11px;
     cursor: pointer; transition: .15s; }
-  .svc:hover { border-color: #3a465a; background: #131c27; }
+  @media (hover: hover) and (pointer: fine) {
+    .svc:hover { border-color: #3a465a; background: #131c27; }
+  }
   .svc.active { border-color: var(--amber); background: var(--amber-soft); box-shadow: inset 0 0 0 1px rgba(240,160,42,.25); }
   .svc .tnum { font-weight: 700; color: var(--amber); }
   .svc .prod { font-size: 10px; font-weight: 600; margin-top: 2px; }
@@ -423,18 +487,24 @@
     background: rgba(13,17,23,.92); border: 1px solid var(--line); color: var(--text);
     backdrop-filter: blur(6px); outline: none; }
   .map-find input:focus { border-color: var(--amber); }
+  .map-find input:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
   .map-find::before { content: "⌕"; position: absolute; left: 11px; top: 6px; color: var(--muted);
     font-size: 17px; pointer-events: none; }
   .map-find-results { margin-top: 6px; max-height: 260px; overflow: auto; border: 1px solid var(--line);
     border-radius: 10px; background: rgba(13,17,23,.96); box-shadow: 0 10px 30px rgba(0,0,0,.45); }
-  .map-find-results button { display: block; width: 100%; padding: 8px 11px; text-align: left;
+  .map-find-results button { display: block; width: 100%; padding: 8px 11px; text-align: start;
     background: none; border: 0; cursor: pointer; }
-  .map-find-results button:hover, .map-find-results button:focus { background: var(--panel-2); }
+  .map-find-results button:focus { background: var(--panel-2); }
+  @media (hover: hover) and (pointer: fine) {
+    .map-find-results button:hover { background: var(--panel-2); }
+  }
   .map-find-results .mf-city { display: block; color: var(--muted); font-size: 11px; }
   .map-full { position: absolute; top: 12px; right: 12px; z-index: 800; width: 38px; height: 38px;
     border-radius: 9px; border: 1px solid var(--line); background: rgba(13,17,23,.92);
     color: var(--text); cursor: pointer; font-size: 16px; }
-  .map-full:hover { border-color: var(--amber); }
+  @media (hover: hover) and (pointer: fine) {
+    .map-full:hover { border-color: var(--amber); }
+  }
   .line-info { position: absolute; left: 12px; bottom: 34px; z-index: 800; display: flex; gap: 8px;
     align-items: center; padding: 8px 12px; border-radius: 10px; pointer-events: none;
     background: rgba(13,17,23,.94); border: 1px solid var(--line);
@@ -476,20 +546,45 @@
   .leaflet-container { background: #0a0f15; }
   .leaflet-control-attribution { background: rgba(13,17,23,.8) !important; color: #8b98a9 !important; }
   .leaflet-control-attribution a { color: #4c9aff !important; }
+  .maplibregl-ctrl-group button { width: 34px; height: 34px; }
+  .leaflet-control-zoom a { width: 34px; height: 34px; line-height: 34px; }
 
+  @media (min-width: 901px) {
+    [dir="rtl"] .map-find { left: calc(380px + 58px); }
+  }
   @media (max-width: 900px) {
-    main { grid-template-columns: 1fr; grid-template-rows: 50vh 1fr; }
-    #map, #map3d, #mapbox, #mapGoogle { grid-column: 1; grid-row: 1; }
+    body { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    #app { height: auto; min-height: 100dvh; }
+    main { grid-template-columns: 1fr; grid-template-rows: auto auto; }
+    #map, #map3d, #mapbox, #mapGoogle { grid-column: 1; grid-row: 1;
+      height: clamp(180px, 42vh, 420px);
+      height: clamp(180px, 42svh, 420px); }
     #panel { grid-column: 1; grid-row: 2; border-left: 0; border-top: 1px solid var(--line); }
+    .panel-scroll { overflow-y: visible; }
     .trip-strip { order: 9; width: 100%; max-width: 100%; }
     .tools-pop { position: fixed; left: 10px; right: 10px; top: 66px; width: auto; max-height: calc(100vh - 80px);
       overflow-y: auto; }
   }
+  @media (min-width: 601px) and (max-width: 900px) {
+    header { padding-left: 12px; padding-right: 12px; gap: 6px; }
+    #clock { display: none; }
+    #liveJumpBtn span[data-i18n], #mapSettingsBtn span[data-i18n] { display: none; }
+    #liveJumpBtn, #mapSettingsBtn { padding-left: 7px; padding-right: 7px; min-width: 34px; min-height: 34px;
+      justify-content: center; }
+  }
   @media (max-width: 600px) {
-    header { padding: 8px 10px; gap: 8px; }
-    .brand { font-size: 13px; }
-    .btn { padding: 7px 9px; }
+    header { flex-wrap: wrap; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left)); gap: 5px; }
+    .brand { font-size: 12px; gap: 7px; white-space: nowrap; }
+    .brand .dot { width: 8px; height: 8px; }
+    .btn { padding: 6px 8px; }
     #clock, #gpsBadge { display: none; }
+    #mapSettingsBtn span[data-i18n] { display: none; }
+    #liveJumpBtn, #mapSettingsBtn { padding-left: 7px; padding-right: 7px; min-width: 34px; min-height: 34px;
+      justify-content: center; }
+    .maplibregl-ctrl-attrib, .leaflet-control-attribution { font-size: 10px; line-height: 1.3; }
+    #routeChip { display: none; }
+    .lang-select { padding: 6px 6px; }
+    .trip-strip { gap: 6px; }
     .plan-long { display: none; }
     .plan-short { display: inline; }
     .map-find { width: 188px; }
@@ -498,10 +593,31 @@
     .swap-btn { width: 100%; height: 34px; }
     .date-row .field { flex: 1 1 100%; }
     .date-row .chips { width: 100%; }
-    .dialog-body { gap: 10px; padding: 12px 14px; }
+    .dialog-body { gap: 10px; padding: 12px 14px 14px; }
     .dialog-actions { flex-wrap: wrap; }
     .dialog-actions .err { order: -1; flex-basis: 100%; }
     .selected-train { font-size: 11px; }
+    .link-btn { min-height: 32px; }
+    .combo .clear { width: 40px; height: 40px; }
+    .combo input { padding-right: 48px; }
+    input, select, textarea, .combo input, .map-find input { font-size: 16px; }
+    .panel-scroll { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+    dialog.overlay { padding: 10px; }
+  }
+  @media (max-width: 380px) {
+    header { padding-left: 6px; padding-right: 6px; gap: 3px; }
+    .brand { font-size: 11px; }
+    .brand .dot { display: none; }
+    .btn { padding-left: 7px; padding-right: 7px; }
+    .lang-select { padding-left: 5px; padding-right: 5px; }
+    #liveJumpBtn span[data-i18n] { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .route-flow, .live-dot, .user-dot, .train-dot::after { animation: none !important; }
+    .progress-fill, .speed-fill { transition: none !important; }
+    .btn, .chip, .stop, .dest-item, .link-btn { transition: none !important; }
+    html { scroll-behavior: auto !important; }
   }
   .maplibregl-popup-content { background: #151b23; color: #e6edf3; border: 1px solid #263040;
     border-radius: 10px; padding: 12px; font: 13px system-ui, sans-serif; }
@@ -515,7 +631,7 @@
 <body>
 <div id="app">
   <header>
-    <div class="brand"><span class="dot"></span> ONCF Live Map</div>
+    <h1 class="brand" translate="no"><span class="dot" aria-hidden="true"></span> ONCF Live Map</h1>
     <div class="trip-strip">
       <span id="trainChip" class="train-chip" hidden>—</span>
       <span id="productChip" class="product-chip" hidden>—</span>
@@ -548,19 +664,21 @@
              aria-label="Find a station on the map" />
       <div id="mapFindResults" class="map-find-results" hidden></div>
     </div>
-    <div id="map">
+    <div id="map" aria-describedby="mapSummary">
       <button id="mapFull" class="map-full" title="Full screen" aria-label="Toggle full screen">⛶</button>
       <div id="lineInfo" class="line-info" hidden>
         <span class="line-dot" id="lineInfoDot"></span>
         <div><div class="line-name" id="lineInfoName">—</div><div class="small muted" id="lineInfoMeta"></div></div>
       </div>
     </div>
-    <div id="map3d"></div>
+    <div id="map3d" aria-describedby="mapSummary"></div>
+    <p id="mapSummary" class="visually-hidden"></p>
+    <div id="a11yStatus" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
     <div id="mapbox"></div>
     <div id="mapGoogle"></div>
     <aside id="panel">
       <div class="panel-scroll">
-        <div id="alertBanner" class="alert-banner"></div>
+        <div id="alertBanner" class="alert-banner" role="status" aria-live="polite" aria-atomic="true"></div>
 
         <section class="card quick-start" id="quickCard">
           <div class="quick-head">
@@ -637,8 +755,8 @@
           </div>
           <div class="row small"><span class="muted" id="nextLocal"></span></div>
           <div class="small muted" id="tzNote" style="margin-top:6px"></div>
-          <div class="row small" style="margin-top:10px"><span class="muted">Journey progress</span><span><span class="badge live" id="progressMode" hidden>GPS</span> <span class="mono" id="progressPct">—</span></span></div>
-          <div class="progress"><div class="progress-fill" id="progressFill"></div></div>
+          <div class="row small" style="margin-top:10px"><span class="muted" data-i18n="progress.journey">Journey progress</span><span><span class="badge live" id="progressMode" hidden>GPS</span> <span class="mono" id="progressPct">—</span></span></div>
+          <div class="progress" id="journeyProgressBar" role="progressbar" aria-label="Journey progress" data-i18n-aria-label="progress.journey" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-fill" id="progressFill"></div></div>
           <div class="row small muted"><span id="progressWhere">—</span><span id="refreshedAt">—</span></div>
         </div>
 
@@ -663,12 +781,13 @@
           <h3><span data-i18n="status.title">Where is it now?</span> <span class="badge unofficial" id="tripStatusModeBadge" data-i18n="status.estimate">Timetable estimate</span></h3>
           <div class="row"><span id="tripStatusLine" class="big" style="font-size:18px">—</span></div>
           <div class="row small muted"><span id="tripStatusWhere">—</span><span id="tripStatusDelay"></span></div>
-          <div class="progress" style="margin-top:8px"><div class="progress-fill" id="tripStatusFill"></div></div>
+          <div class="progress" id="tripStatusProgress" role="progressbar" aria-label="Trip progress" data-i18n-aria-label="progress.trip" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="margin-top:8px"><div class="progress-fill" id="tripStatusFill"></div></div>
           <div class="row small muted">
             <span id="tripStatusMeta"></span>
             <button class="link-btn" id="tripStatusRefresh" type="button" data-i18n="status.refresh">Refresh</button>
           </div>
           <div id="tripStatusAdvisory" class="trip-notice" hidden></div>
+          <div id="tripStatusDetails" class="error-details" hidden></div>
           <div class="report-actions">
             <button class="btn small" id="onboardBtn" type="button" data-i18n="status.onboard">I'm on this trip</button>
             <button class="btn small primary" id="reportOpenBtn" type="button" data-i18n="status.report">Report a problem</button>
@@ -923,8 +1042,8 @@
 </dialog>
 
 <!-- ------------------------- search dialog ------------------------- -->
-<div class="overlay" id="searchOverlay">
-  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
+<dialog class="overlay" id="searchOverlay" aria-labelledby="dialogTitle">
+  <div class="dialog">
     <div class="dialog-head">
       <h2 id="dialogTitle">Plan a journey</h2>
       <button class="btn ghost small" id="closeSearchBtn">Close</button>
@@ -981,7 +1100,7 @@
       <button class="btn primary" id="loadBtn">Load journey</button>
     </div>
   </div>
-</div>
+</dialog>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/maplibre-gl@5.9.0/dist/maplibre-gl.js"></script>
@@ -1030,6 +1149,7 @@ const state = {
   gpsTotalDistance: 0,
   gpsUiSignature: "",
   gpsWasActive: false,
+  lastTripAnnounce: "",
   lastFollowAt: 0,
   votingReports: new Set(),
   reports: [],
@@ -1067,6 +1187,113 @@ function emptyOnboardGps(tripKey = null) {
 }
 
 state.onboardGps = emptyOnboardGps();
+
+function prefersReducedMotion() {
+  return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
+
+function motionMs(ms) {
+  return prefersReducedMotion() ? 0 : ms;
+}
+
+function motionBehavior() {
+  return prefersReducedMotion() ? "auto" : "smooth";
+}
+
+if (prefersReducedMotion() && localStorage.getItem("oncf:trainAnim") == null) {
+  state.trainAnimation = false;
+}
+
+function localizedStationName(stop) {
+  if (!stop) return t("map.station");
+  const lang = currentLang();
+  const raw = stop.name;
+  if (raw && typeof raw === "object") {
+    return raw[lang] || raw.fr || raw.en || raw.ar || stop.code || t("map.station");
+  }
+  if (lang === "ar" && stop.ar) return stop.ar;
+  if (lang === "en" && stop.en) return stop.en;
+  return raw || stop.ar || stop.code || t("map.station");
+}
+
+function localizedStationLabel(station) {
+  if (!station) return "";
+  if (station.code) {
+    const match = (state.stops || []).find((stop) => stop.code === station.code)
+      || (state.network?.stations || []).find((stop) => stop.code === station.code);
+    if (match) return localizedStationName(match);
+  }
+  if (station.name && typeof station.name === "object") return localizedStationName(station);
+  return station.name || station.code || "";
+}
+
+function stationNameByCode(code, fallback = "") {
+  if (!code) return fallback;
+  const match = (state.stops || []).find((stop) => stop.code === code)
+    || (state.network?.stations || []).find((stop) => stop.code === code);
+  return match ? localizedStationName(match) : (fallback || code);
+}
+
+function bestTextColor(background) {
+  const hex = String(background || "").replace(/^#/, "");
+  if (!/^[0-9a-f]{6}$/i.test(hex)) return "#ffffff";
+  const [r, g, b] = [0, 2, 4].map((index) => parseInt(hex.slice(index, index + 2), 16) / 255);
+  const channel = (value) => value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  const luminance = 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  const black = (luminance + 0.05) / 0.05;
+  const white = 1.05 / (luminance + 0.05);
+  return black >= white ? "#000000" : "#ffffff";
+}
+
+let lastAnnouncement = "";
+function announce(message) {
+  const region = document.getElementById("a11yStatus");
+  if (!region || !message || message === lastAnnouncement) return;
+  lastAnnouncement = message;
+  region.textContent = "";
+  requestAnimationFrame(() => { region.textContent = message; });
+}
+
+function updateDocumentTitle() {
+  if (!state.data || !state.stops.length) {
+    document.title = t("app.title");
+    return;
+  }
+  const from = localizedStationName(state.stops[0]);
+  const to = localizedStationName(state.stops[state.stops.length - 1]);
+  document.title = t("app.tripTitle", {
+    train: state.data.journey?.service_label || "",
+    from,
+    to,
+  });
+}
+
+function updateMapSummary() {
+  const summary = document.getElementById("mapSummary");
+  if (!summary) return;
+  if (!state.data || !state.stops.length) {
+    summary.textContent = t("map.summaryEmpty");
+    return;
+  }
+  summary.textContent = t("map.summary", {
+    train: state.data.journey?.service_label || "",
+    from: localizedStationName(state.stops[0]),
+    to: localizedStationName(state.stops[state.stops.length - 1]),
+    stops: state.stops.length,
+  });
+}
+
+function appendErrorDetails(container, message) {
+  if (!container || !message) return;
+  const details = document.createElement("details");
+  details.className = "error-details";
+  const summary = document.createElement("summary");
+  summary.textContent = t("error.details");
+  const body = document.createElement("div");
+  body.textContent = String(message);
+  details.append(summary, body);
+  container.append(details);
+}
 
 /* ------------------------------------------------------------------ */
 /* Reusable autocomplete                                              */
@@ -1420,9 +1647,7 @@ function renderTraffic(data) {
   if (!notices.length) {
     const empty = document.createElement("div");
     empty.className = "small muted";
-    empty.textContent = data.error
-      ? t("traffic.unavailable", { error: String(data.error).slice(0, 160) })
-      : t("traffic.empty");
+    empty.textContent = data.error ? t("traffic.unavailable") : t("traffic.empty");
     body.appendChild(empty);
   } else {
     for (const [index, notice] of notices.entries()) {
@@ -1494,13 +1719,13 @@ function renderTraffic(data) {
     const when = fetched && !Number.isNaN(fetched.getTime())
       ? fetched.toLocaleString(localeTag(), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
       : t("traffic.notFetched");
-    const warning = data.error ? ` · ${String(data.error).slice(0, 100)}` : "";
     meta.textContent = t("traffic.meta", {
       state: data.stale ? t("traffic.cachedNotice") : t("traffic.officialNotice"),
       time: when,
-      warning,
+      warning: "",
     });
   }
+  if (data.error) appendErrorDetails(body, data.error);
   renderTripNotice();
 }
 
@@ -1519,8 +1744,9 @@ async function loadTraffic(refresh = false) {
       body.innerHTML = "";
       const failed = document.createElement("div");
       failed.className = "small muted";
-      failed.textContent = t("traffic.unavailable", { error: error.message });
+      failed.textContent = t("traffic.unavailable");
       body.appendChild(failed);
+      appendErrorDetails(body, error.message);
     }
     const badge = document.getElementById("trafficBadge");
     if (badge) { badge.textContent = t("traffic.unavailableShort"); badge.className = "badge unofficial"; }
@@ -1543,9 +1769,7 @@ function renderDepartures(data) {
   if (!items.length) {
     const empty = document.createElement("div");
     empty.className = "small muted";
-    empty.textContent = data.error
-      ? t("departures.unavailable", { error: String(data.error).slice(0, 160) })
-      : t("departures.empty");
+    empty.textContent = data.error ? t("departures.unavailable") : t("departures.empty");
     body.appendChild(empty);
   } else {
     for (const d of items) {
@@ -1585,7 +1809,7 @@ function renderDepartures(data) {
         dot.style.background = d.product_color;
         dest.appendChild(dot);
       }
-      const name = d.destination_name || d.destination_code || "—";
+      const name = stationNameByCode(d.destination_code, d.destination_name || d.destination_code || "—");
       dest.appendChild(document.createTextNode(name + (d.product ? ` · ${d.product}` : "")));
       row.appendChild(dest);
 
@@ -1597,6 +1821,7 @@ function renderDepartures(data) {
     note.textContent = t("departures.note");
     body.appendChild(note);
   }
+  if (data.error) appendErrorDetails(body, data.error);
 
   if (badge) {
     badge.textContent = data.error
@@ -1609,13 +1834,13 @@ function renderDepartures(data) {
     const when = fetched && !Number.isNaN(fetched.getTime())
       ? fetched.toLocaleTimeString(localeTag(), { hour: "2-digit", minute: "2-digit" })
       : t("departures.notFetched");
-    const station = data.station?.name ? `${data.station.name} (${data.station.code})` : t("map.station");
-    const warning = data.error ? ` · ${String(data.error).slice(0, 100)}` : "";
+    const stationName = stationNameByCode(data.station?.code, data.station?.name || "");
+    const station = data.station?.name ? `${stationName} (${data.station.code})` : t("map.station");
     meta.textContent = t("departures.fetched", {
       station,
       state: data.stale ? t("departures.cached") : t("departures.live"),
       time: when,
-      warning,
+      warning: "",
     });
   }
 }
@@ -1647,8 +1872,9 @@ function renderDepartureEmpty(body) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "chip";
-    button.textContent = station.name;
-    button.onclick = () => departureCombo.setSelected({ value: station.code, label: station.name });
+    const stationName = localizedStationName(station);
+    button.textContent = stationName;
+    button.onclick = () => departureCombo.setSelected({ value: station.code, label: stationName });
     chips.appendChild(button);
   }
   body.appendChild(chips);
@@ -1677,8 +1903,9 @@ async function loadDepartures({ refresh = false, silent = false } = {}) {
       body.innerHTML = "";
       const failed = document.createElement("div");
       failed.className = "small muted";
-      failed.textContent = t("departures.unavailable", { error: error.message });
+      failed.textContent = t("departures.unavailable");
       body.appendChild(failed);
+      appendErrorDetails(body, error.message);
     }
     if (badge) { badge.textContent = t("departures.unavailableShort"); badge.className = "badge unofficial"; }
   } finally {
@@ -1866,8 +2093,8 @@ function updateRouteLegend() {
 
 function stationPopupHtml(station) {
   const meta = [station.ar, station.city, t("map.code", { code: station.code })].filter(Boolean).join(" · ");
-  return `<div style="font-weight:650">${station.name}</div>
-    <div class="small" style="color:#8b98a9">${meta}</div>
+  return `<div style="font-weight:650">${escapeHtml(localizedStationName(station))}</div>
+    <div class="small" style="color:#8b98a9">${escapeHtml(meta)}</div>
     <div style="margin-top:6px;display:flex;gap:12px">
       <a href="#" onclick="pickStation('${station.code}','from');return false">${t("map.fromHere")}</a>
       <a href="#" onclick="pickStation('${station.code}','to');return false">${t("map.toHere")}</a>
@@ -1876,7 +2103,7 @@ function stationPopupHtml(station) {
 
 window.pickStation = (code, mode) => {
   const station = state.network?.stations.find(s => s.code === code);
-  const option = { value: code, label: station ? station.name : code };
+  const option = { value: code, label: station ? localizedStationName(station) : code };
   if (mode === "from") fromCombo.setSelectedQuiet(option);
   else toCombo.setSelectedQuiet(option);
   map.closePopup();
@@ -1939,12 +2166,13 @@ async function loadNetwork() {
         fillOpacity: 1,
       })
         .bindPopup(stationPopupHtml(station))
-        .bindTooltip(`${station.name}${station.city ? " · " + station.city : ""}`, {
+        .bindTooltip(`${localizedStationName(station)}${station.city ? " · " + station.city : ""}`, {
           direction: "top",
           offset: [0, -5],
           opacity: 0.95,
         })
         .addTo(networkMarkers);
+      dot._oncfStation = station;
       networkShapes.dots.push(dot);
     }
     networkMarkers.addTo(networkLayer);
@@ -2033,7 +2261,7 @@ function renderNearest() {
     actions.hidden = true;
     return;
   }
-  name.textContent = near.station.name;
+  name.textContent = localizedStationName(near.station);
   meta.textContent = t("near.away", { distance: formatDistance(near.metres) }) + (near.station.city ? " · " + near.station.city : "");
   actions.hidden = false;
 }
@@ -2192,7 +2420,9 @@ function flyToUser() {
   const engine = activeMap();
   const engineMap = engine && engine.getMap && engine.getMap();
   if (engineMap && typeof engineMap.flyTo === "function") {
-    engineMap.flyTo({ center: [state.user[1], state.user[0]], zoom: 13, duration: 800 });
+    engineMap.flyTo({ center: [state.user[1], state.user[0]], zoom: 13, duration: motionMs(800) });
+  } else if (prefersReducedMotion()) {
+    map.setView(state.user, 13, { animate: false });
   } else {
     map.flyTo(state.user, 13, { duration: .8 });
   }
@@ -2228,15 +2458,15 @@ async function goNearest({ plan = false } = {}) {
       return;
     }
     if (plan) {
-      fromCombo.setSelectedQuiet({ value: near.station.code, label: near.station.name });
+      fromCombo.setSelectedQuiet({ value: near.station.code, label: localizedStationName(near.station) });
       stopCombo.setValue("");
       stopCombo.setOptions([]);
       openSearch();
       toCombo.input.focus();
       if (toCombo.value) loadServices();
     } else {
-      departureCombo.setSelected({ value: near.station.code, label: near.station.name });
-      document.getElementById("departuresCard").scrollIntoView({ behavior: "smooth", block: "start" });
+      departureCombo.setSelected({ value: near.station.code, label: localizedStationName(near.station) });
+      document.getElementById("departuresCard").scrollIntoView({ behavior: motionBehavior(), block: "start" });
     }
   } catch (error) {
     showBanner(t("location.error", { error: error.message }), 5000);
@@ -2251,7 +2481,7 @@ async function setFromNearest() {
       showBanner(t("near.loading"), 4500);
       return;
     }
-    fromCombo.setSelectedQuiet({ value: near.station.code, label: near.station.name });
+    fromCombo.setSelectedQuiet({ value: near.station.code, label: localizedStationName(near.station) });
     stopCombo.setValue("");
     stopCombo.setOptions([]);
     toCombo.input.focus();
@@ -2440,7 +2670,7 @@ function stopPopup(s) {
   if (observed) {
     rows.push(`<div class="small" style="color:#3fb950">${escapeHtml(formatGpsObservation(observed))}</div>`);
   }
-  return `<div style="font-weight:650;margin-bottom:4px">${s.name.fr}</div>${rows.join("")}`;
+  return `<div style="font-weight:650;margin-bottom:4px">${escapeHtml(localizedStationName(s))}</div>${rows.join("")}`;
 }
 
 function bringRouteToFront() {
@@ -2514,7 +2744,7 @@ function renderMap() {
       L.marker([s.lat, s.lon], {
         icon: L.divIcon({
           className: "",
-          html: `<div class="station-label"><span class="station-role">${isOrigin ? t("map.start") : t("map.end")}</span>${s.name.fr}</div>`,
+          html: `<div class="station-label" data-stop-code="${escapeHtml(s.code)}"><span class="station-role">${isOrigin ? t("map.start") : t("map.end")}</span>${escapeHtml(localizedStationName(s))}</div>`,
           iconSize: [0, 0],
           iconAnchor: [0, -14],
         }),
@@ -2534,6 +2764,12 @@ function renderMap() {
   fitJourney();
 }
 
+function journeyFitPadding() {
+  return window.matchMedia("(max-width: 600px)").matches
+    ? { paddingTopLeft: [84, 66], paddingBottomRight: [48, 44] }
+    : {};
+}
+
 function fitJourney() {
   const seg = state.data?.segment;
   if (seg?.from?.code && seg?.to?.code) {
@@ -2546,7 +2782,7 @@ function fitJourney() {
     }
     const pts = state.stops.filter(s => wanted.has(s.code) && s.lat != null).map(s => [s.lat, s.lon]);
     if (pts.length > 1) {
-      map.fitBounds(L.latLngBounds(pts).pad(0.22));
+      map.fitBounds(L.latLngBounds(pts).pad(0.22), { ...journeyFitPadding(), animate: !prefersReducedMotion() });
       return;
     }
   }
@@ -2555,7 +2791,7 @@ function fitJourney() {
 
 function fitRoute() {
   if (!state.shape.length) return;
-  map.fitBounds(L.latLngBounds(state.shape).pad(0.08));
+  map.fitBounds(L.latLngBounds(state.shape).pad(0.08), { ...journeyFitPadding(), animate: !prefersReducedMotion() });
 }
 
 /* ------------------------------------------------------------------ */
@@ -2563,11 +2799,15 @@ function fitRoute() {
 /* ------------------------------------------------------------------ */
 function renderStops() {
   const el = document.getElementById("stopList");
+  const focusedIndex = el.contains(document.activeElement)
+    ? [...el.children].indexOf(document.activeElement)
+    : -1;
   el.innerHTML = "";
   const g = state.onboardGps;
   const gpsActive = !!g?.active;
   state.stops.forEach((s, i) => {
-    const div = document.createElement("div");
+    const row = document.createElement("button");
+    row.type = "button";
     const time = stopTimeInfo(s);
     const obs = gpsActive ? g.observations[s.code] : null;
     const gpsText = obs ? formatGpsObservation(obs) : "";
@@ -2579,22 +2819,26 @@ function renderStops() {
       `${t("stop.stopTime")} ${time.dwell != null ? time.dwell + " min" : t("stop.notPublished")}`,
       gpsText,
     ].filter(Boolean).join(" · ");
-    div.className = "stop"
+    row.className = "stop"
       + (state.selected === i ? " active" : "")
       + (passed ? " passed" : "")
       + (current ? " current" : "");
-    div.title = detail;
-    div.innerHTML = `
-      <div class="seq">${s.sequence}</div>
-      <div><div class="name">${s.name.fr}</div><div class="small muted">${t("stop.kind." + s.kind)}${s.is_boarding ? " · " + t("stop.boardHere") : ""}${s.is_alighting ? " · " + t("stop.alightHere") : ""}</div></div>
-      <div class="times mono">
-        <div>${time.text}</div>
-        <div class="dur">${time.label}</div>
-        ${gpsText ? `<div class="gps-obs">${escapeHtml(gpsText)}</div>` : ""}
-      </div>`;
-    div.onclick = () => selectStop(i);
-    el.appendChild(div);
+    row.title = detail;
+    row.setAttribute("aria-current", state.selected === i ? "true" : "false");
+    row.innerHTML = `
+      <span class="seq">${s.sequence}</span>
+      <span class="stop-main"><span class="name">${escapeHtml(localizedStationName(s))}</span><span class="small muted">${t("stop.kind." + s.kind)}${s.is_boarding ? " · " + t("stop.boardHere") : ""}${s.is_alighting ? " · " + t("stop.alightHere") : ""}</span></span>
+      <span class="times mono">
+        <span>${time.text}</span>
+        <span class="dur">${time.label}</span>
+        ${gpsText ? `<span class="gps-obs">${escapeHtml(gpsText)}</span>` : ""}
+      </span>`;
+    row.onclick = () => selectStop(i);
+    el.appendChild(row);
   });
+  if (focusedIndex >= 0 && el.children[focusedIndex]) {
+    el.children[focusedIndex].focus({ preventScroll: true });
+  }
   document.getElementById("stopCount").textContent = `(${state.stops.length})`;
   renderStopsStatus();
 }
@@ -2604,7 +2848,7 @@ function renderSelectedCard() {
   const s = state.stops[state.selected];
   if (!s) return;
   const time = stopTimeInfo(s);
-  document.getElementById("selName").textContent = s.name.fr;
+  document.getElementById("selName").textContent = localizedStationName(s);
   document.getElementById("selTimes").textContent = time.text;
   document.getElementById("selTimesLabel").textContent =
     s.kind === "origin" ? t("stop.departure") : s.kind === "destination" ? t("stop.arrival") : t("stop.arriveDepart");
@@ -2641,7 +2885,8 @@ function selectStop(i, focus = true) {
   // In 3D/Mapbox/Google mode the Leaflet map is hidden and has zero size;
   // calling flyTo on it produces NaN projections. The engine already flew.
   if (focus && s.lat != null && currentEngine === "classic") {
-    map.flyTo([s.lat, s.lon], Math.max(map.getZoom(), 10), { duration: .8 });
+    if (prefersReducedMotion()) map.setView([s.lat, s.lon], Math.max(map.getZoom(), 10), { animate: false });
+    else map.flyTo([s.lat, s.lon], Math.max(map.getZoom(), 10), { duration: .8 });
   }
 }
 
@@ -2739,7 +2984,7 @@ function renderTripNotice() {
   open.className = "link-btn";
   open.textContent = t("notice.read");
   open.onclick = () => {
-    document.getElementById("trafficCard").scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById("trafficCard").scrollIntoView({ behavior: motionBehavior(), block: "start" });
   };
   box.append(text, open);
   box.title = matches.map((notice) => notice.title || notice.slug || "").join("\n");
@@ -2878,7 +3123,7 @@ function renderSourceBadge() {
     sample: t("source.sample"),
   }[dataType] || dataType;
   badge.className = "badge " +
-    (dataType.includes("official") || dataType === "mixed" ? "official" : "unofficial");
+    (dataType === "scheduled_official" || dataType === "mixed" ? "official" : "unofficial");
 }
 
 function journeyHasVerifiedTimes(data = state.data) {
@@ -3018,13 +3263,13 @@ function updateDistance() {
 function fireProximityAlert(stop, metres) {
   const text = t("proximity.about", {
     km: (metres / 1000).toFixed(1),
-    station: stop.name.fr,
+    station: localizedStationName(stop),
     time: stop.arrival_time,
   });
   showBanner(t("proximity.alert", { text }));
   if (navigator.vibrate) navigator.vibrate([250,120,250,120,400]);
   if (state.notify && "Notification" in window && Notification.permission === "granted") {
-    new Notification(t("proximity.approaching", { station: stop.name.fr }), { body: text });
+    new Notification(t("proximity.approaching", { station: localizedStationName(stop) }), { body: text });
   }
 }
 
@@ -3167,8 +3412,8 @@ function renderSpeedometer(est, now = Date.now()) {
   }
 
   document.getElementById("speedValue").textContent = value == null ? "—" : String(Math.round(value));
-  document.getElementById("speedFill").style.width =
-    value == null ? "0%" : `${Math.min(100, Math.max(0, value / 200 * 100)).toFixed(1)}%`;
+  const speedScale = value == null ? 0 : Math.min(1, Math.max(0, value / 200));
+  document.getElementById("speedFill").style.transform = `scaleX(${speedScale.toFixed(3)})`;
   document.getElementById("speedSource").textContent = source;
   document.getElementById("speedSecondary").textContent = secondary;
   const badge = document.getElementById("speedModeBadge");
@@ -3184,19 +3429,21 @@ function updateJourneyProgress(est) {
   if (!fill || !pct || !where) return;
   if (mode) mode.hidden = !est?.gps;
   if (!est) {
-    fill.style.width = "0%";
+    fill.style.transform = "scaleX(0)";
+    document.getElementById("journeyProgressBar")?.setAttribute("aria-valuenow", "0");
     pct.textContent = "—";
     where.textContent = "—";
     return;
   }
   const fraction = Math.max(0, Math.min(1, est.fraction || 0));
-  fill.style.width = (fraction * 100).toFixed(1) + "%";
+  fill.style.transform = `scaleX(${fraction.toFixed(4)})`;
+  document.getElementById("journeyProgressBar")?.setAttribute("aria-valuenow", String(Math.round(fraction * 100)));
   pct.textContent = Math.round(fraction * 100) + "%";
   const legIndex = Number.isInteger(est.legIndex) ? est.legIndex
     : Number.isInteger(est.leg) ? est.leg : null;
   if (est.status === "at_station") {
     const stationIndex = Number.isInteger(est.stationIndex) ? est.stationIndex : est.station;
-    const station = state.stops[stationIndex]?.name?.fr || t("map.station");
+    const station = localizedStationName(state.stops[stationIndex]) || t("map.station");
     where.textContent = est.gps
       ? t("progress.gpsAt", { station })
       : t("status.at", { station });
@@ -3207,10 +3454,10 @@ function updateJourneyProgress(est) {
   } else if (legIndex != null && state.stops[legIndex] && state.stops[legIndex + 1]) {
     where.textContent = est.gps
       ? t("progress.gpsEnRoute", {
-          from: state.stops[legIndex].name.fr,
-          to: state.stops[legIndex + 1].name.fr,
+          from: localizedStationName(state.stops[legIndex]),
+          to: localizedStationName(state.stops[legIndex + 1]),
         })
-      : `${state.stops[legIndex].name.fr} → ${state.stops[legIndex + 1].name.fr}`;
+      : `${localizedStationName(state.stops[legIndex])} → ${localizedStationName(state.stops[legIndex + 1])}`;
   } else {
     where.textContent = "";
   }
@@ -3248,7 +3495,7 @@ function refreshJourney() {
 function maybeAutoRefresh(now) {
   if (!state.lastRefresh || !state.data) return;
   if (document.visibilityState !== "visible") return;
-  if (document.getElementById("searchOverlay").classList.contains("show")) return;
+  if (document.getElementById("searchOverlay").open) return;
   if (now - state.lastRefresh < state.autoRefreshMs) return;
   state.lastRefresh = now;
   refreshJourney();
@@ -3293,7 +3540,7 @@ function tick() {
     badge.hidden = false;
     if (est.status === "at_station") {
       const stationIndex = Number.isInteger(est.stationIndex) ? est.stationIndex : est.station;
-      const name = state.stops[stationIndex]?.name?.fr || t("map.station");
+      const name = localizedStationName(state.stops[stationIndex]) || t("map.station");
       badge.textContent = est.gps
         ? t("progress.gpsAt", { station: name })
         : t("progress.atScheduled", { station: name });
@@ -3328,7 +3575,7 @@ function tick() {
       if (event) {
         const stop = state.stops[event.index];
         const clock = event.kind === "arrival" ? stop.arrival_time : stop.departure_time;
-        document.getElementById("nextName").textContent = stop.name.fr;
+        document.getElementById("nextName").textContent = localizedStationName(stop);
         document.getElementById("nextMeta").textContent = `${t("kind." + event.kind)} · ${localizedStatusLabel(stop.status_label)}`;
         document.getElementById("nextArr").textContent = clock || "--:--";
         const device = -new Date().getTimezoneOffset();
@@ -3339,7 +3586,7 @@ function tick() {
         document.getElementById("nextCountdown").textContent = humanCountdown(event.when - now);
       } else {
         const last = state.stops[state.stops.length - 1];
-        document.getElementById("nextName").textContent = last.name.fr;
+        document.getElementById("nextName").textContent = localizedStationName(last);
         document.getElementById("nextMeta").textContent = t("next.journeyComplete");
         document.getElementById("nextArr").textContent = last.arrival_time || "--:--";
         document.getElementById("nextCountdown").textContent = t("next.arrived");
@@ -3368,7 +3615,7 @@ function renderGpsNextStop() {
   const time = atStation
     ? (stop.departure_time && stop.departure_time !== "--:--" ? stop.departure_time : stop.arrival_time)
     : (stop.arrival_time && stop.arrival_time !== "--:--" ? stop.arrival_time : stop.departure_time);
-  const name = stop.name?.fr || t("map.station");
+  const name = localizedStationName(stop) || t("map.station");
   document.getElementById("nextName").textContent = name;
   document.getElementById("nextMeta").textContent = atDestination
     ? t("next.journeyComplete")
@@ -3480,9 +3727,9 @@ async function loadServices() {
         markService(preferred.train);
       }
     }
-    if (overlay.classList.contains("show")) {
+    if (overlay.open) {
       const heading = document.querySelector(".svc-head");
-      if (heading) heading.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      if (heading) heading.scrollIntoView({ behavior: motionBehavior(), block: "nearest" });
     }
   } catch (e) {
     list.innerHTML = `<div class="svc-empty">${t("search.loadError", { error: e.message })}</div>`;
@@ -3514,7 +3761,7 @@ function renderServices() {
       <div class="tnum">${s.train}${s.product ? `<div class="prod" style="color:${s.product_color || "#8b98a9"}">${s.product}</div>` : ""}</div>
       <div>
         <div class="times mono"><span class="dep">${s.departure_time}</span> <span class="muted">→</span> ${s.arrival_time}</div>
-        <div class="meta">${s.from_name} → ${s.to_name}</div>
+        <div class="meta">${escapeHtml(stationNameByCode(s.from_code, s.from_name))} → ${escapeHtml(stationNameByCode(s.to_code, s.to_name))}</div>
         <div class="meta">${s.duration_minutes ?? "—"} min · ${{
           scheduled_official: t("source.official"),
           scheduled_unofficial: t("source.unofficial"),
@@ -3552,9 +3799,15 @@ function markService(train) {
   const svc = state.services.find(x => x.train === train);
   const summary = document.getElementById("selectedTrain");
   if (summary) {
-    summary.innerHTML = svc
-      ? `<b>${t("search.trainLabel", { train: svc.train })}</b> · ${svc.departure_time} → ${svc.arrival_time} · ${svc.duration_minutes ?? "—"} min · ${svc.direct ? t("search.direct") : t("search.connection")}`
-      : t("search.noTrainSelected");
+    if (svc) {
+      summary.innerHTML = `<b>${t("search.trainLabel", { train: svc.train })}</b> · ${svc.departure_time} → ${svc.arrival_time} · ${svc.duration_minutes ?? "—"} min · ${svc.direct ? t("search.direct") : t("search.connection")}`;
+    } else if (state.data && state.stops.length) {
+      const originName = localizedStationName(state.stops[0]);
+      const destName = localizedStationName(state.stops[state.stops.length - 1]);
+      summary.innerHTML = `<b>${t("search.trainLabel", { train: state.data.journey.service_label })}</b> · ${escapeHtml(originName)} → ${escapeHtml(destName)}`;
+    } else {
+      summary.textContent = t("search.noTrainSelected");
+    }
   }
   if (picked && picked.scrollIntoView) picked.scrollIntoView({ block: "nearest" });
 }
@@ -3582,7 +3835,7 @@ async function loadJourney({ train, from, to, date, official, focusStop }) {
     document.getElementById("nextCard").hidden = false;
     document.getElementById("stopsCard").hidden = false;
     document.body.classList.add("trip-active");
-    document.querySelector(".panel-scroll")?.scrollTo({ top: 0, behavior: "smooth" });
+    document.querySelector(".panel-scroll")?.scrollTo({ top: 0, behavior: motionBehavior() });
     err.textContent = "";
     closeSearch();
 
@@ -3592,19 +3845,47 @@ async function loadJourney({ train, from, to, date, official, focusStop }) {
     if (json.journey.product) {
       productChip.hidden = false;
       productChip.textContent = json.journey.product;
-      productChip.style.background = json.journey.product_color || "#4a5568";
-      productChip.style.color = json.journey.product === "Supratours" ? "#1a1206" : "#fff";
+      const productColor = json.journey.product_color || "#4a5568";
+      productChip.style.background = productColor;
+      productChip.style.color = bestTextColor(productColor);
     } else {
       productChip.hidden = true;
     }
+    const originStop = json.stops[0];
+    const destStop = json.stops[json.stops.length - 1];
+    const originName = localizedStationName(originStop) || from;
+    const destName = localizedStationName(destStop) || to;
+
     const route = document.getElementById("routeChip");
     route.hidden = false;
     const seg = json.segment;
-    route.textContent = seg && seg.from && seg.to
-      ? `${seg.from.name} → ${seg.to.name}`
-      : `${json.stops[0].name.fr} → ${json.stops[json.stops.length-1].name.fr}`;
+    const routeFrom = seg?.from?.code ? stationNameByCode(seg.from.code, seg.from.name) : originName;
+    const routeTo = seg?.to?.code ? stationNameByCode(seg.to.code, seg.to.name) : destName;
+    route.textContent = `${routeFrom} → ${routeTo}`;
+
+    fromCombo.setSelectedQuiet({ value: from, label: originName });
+    toCombo.setSelectedQuiet({ value: to, label: destName });
+    trainCombo.setSelectedQuiet({ value: train, label: t("search.trainLabel", { train }) });
+
+    const currentService = (state.services || []).find((service) => service.train === train);
+    if (currentService) {
+      markService(train);
+    } else {
+      const summary = document.getElementById("selectedTrain");
+      if (summary) {
+        summary.innerHTML = `<b>${t("search.trainLabel", { train })}</b> · ${originName} → ${destName}`;
+      }
+      const svcList = document.getElementById("svcList");
+      if (svcList) {
+        svcList.innerHTML = `<div class="svc-empty">${t("search.currentTripLoaded")}</div>`;
+      }
+      const svcStatus = document.getElementById("svcStatus");
+      if (svcStatus) svcStatus.textContent = t("search.currentTrip");
+    }
 
     renderSourceBadge();
+    updateDocumentTitle();
+    updateMapSummary();
 
     buildGeometry(json.shape);
     restoreOnboardGps(currentTripKey());
@@ -3615,18 +3896,16 @@ async function loadJourney({ train, from, to, date, official, focusStop }) {
     renderJourneyMeta();
     renderTripNotice();
     tick();
-    const originName = json.stops[0]?.name?.fr || from;
-    const destName = json.stops[json.stops.length - 1]?.name?.fr || to;
     const canonical = { train, from, to, date, official };
-    const fromLabel = fromCombo.input.value || originName;
-    const toLabel = toCombo.input.value || destName;
+    const fromLabel = originName;
+    const toLabel = destName;
     history.replaceState(null, "", "?" + new URLSearchParams(canonical).toString());
     localStorage.setItem("oncf:last", JSON.stringify({ ...canonical, fromLabel, toLabel }));
     rememberRoute({ from, to, train, fromLabel, toLabel });
 
     stopCombo.setOptions(lastStops.map(s => ({
       value: s.code,
-      label: s.name.fr,
+      label: localizedStationName(s),
       sub: `#${s.sequence} · ${s.arrival ? s.arrival_time : "—"} / ${s.departure ? s.departure_time : "—"}`,
       tag: s.status === "scheduled_official" ? t("traffic.official") : "",
     })));
@@ -3642,12 +3921,13 @@ async function loadJourney({ train, from, to, date, official, focusStop }) {
 
     const boardStation = json.segment?.from || json.stops[0];
     if (boardStation?.code) {
+      const boardStationName = stationNameByCode(boardStation.code, boardStation.name?.fr || boardStation.name || boardStation.code);
       departureCombo.setSelectedQuiet({
         value: boardStation.code,
-        label: boardStation.name?.fr || boardStation.name || boardStation.code,
+        label: boardStationName,
       });
       localStorage.setItem("oncf:liveStation", boardStation.code);
-      localStorage.setItem("oncf:liveStationLabel", boardStation.name?.fr || boardStation.name || boardStation.code);
+      localStorage.setItem("oncf:liveStationLabel", boardStationName);
       loadDepartures();
     }
     maybeAutoVerify();
@@ -3699,7 +3979,13 @@ async function loadTripStatus(force = false) {
     const line = document.getElementById("tripStatusLine");
     if (line) line.textContent = t("status.unknown");
     const where = document.getElementById("tripStatusWhere");
-    if (where) where.textContent = e.message || "";
+    if (where) where.textContent = t("status.unavailableHint");
+    const details = document.getElementById("tripStatusDetails");
+    if (details) {
+      details.hidden = false;
+      details.replaceChildren();
+      appendErrorDetails(details, e.message);
+    }
   } finally {
     state.tripStatusLoading = false;
   }
@@ -3707,15 +3993,15 @@ async function loadTripStatus(force = false) {
 
 function localizedTripLabel(status) {
   if (!status) return t("status.unknown");
-  const station = status.station?.name || status.station?.code || "";
+  const station = localizedStationLabel(status.station) || status.station?.code || "";
   if (status.gps) {
     if (status.status === "not_departed") return t("status.gpsNotDeparted", { station });
     if (status.status === "at_station") return t("status.gpsAt", { station });
     if (status.status === "arrived") return t("status.gpsArrived", { station });
     if (status.status === "running" && status.leg) {
       return t("status.gpsRunning", {
-        from: status.leg.from?.name || "",
-        to: status.leg.to?.name || "",
+        from: localizedStationLabel(status.leg.from),
+        to: localizedStationLabel(status.leg.to),
       });
     }
   }
@@ -3724,8 +4010,8 @@ function localizedTripLabel(status) {
   if (status.status === "arrived") return t("status.arrived", { station });
   if (status.status === "running" && status.leg) {
     return t("status.running", {
-      from: status.leg.from?.name || "",
-      to: status.leg.to?.name || "",
+      from: localizedStationLabel(status.leg.from),
+      to: localizedStationLabel(status.leg.to),
     });
   }
   return status.status_label || t("status.unknown");
@@ -3743,25 +4029,36 @@ function renderTripStatus(status) {
   const meta = document.getElementById("tripStatusMeta");
   const advisory = document.getElementById("tripStatusAdvisory");
   const modeBadge = document.getElementById("tripStatusModeBadge");
+  const details = document.getElementById("tripStatusDetails");
+  if (details) {
+    details.hidden = true;
+    details.replaceChildren();
+  }
 
   if (modeBadge) {
     modeBadge.textContent = status.gps ? t("status.gpsObserved") : t("status.estimate");
     modeBadge.className = "badge " + (status.gps ? "live" : "unofficial");
   }
 
-  line.textContent = localizedTripLabel(status);
+  const lineText = localizedTripLabel(status);
+  line.textContent = lineText;
   if (status.gps) {
     where.textContent = t("status.gpsAccuracy", {
       accuracy: Math.max(1, Math.round(Number(status.gps_accuracy) || 0)),
     });
   } else if (status.station) {
-    where.textContent = t("status.at", { station: status.station.name || status.station.code });
+    where.textContent = t("status.at", { station: localizedStationLabel(status.station) || status.station.code });
   } else if (status.leg) {
-    where.textContent = `${status.leg.from.name} → ${status.leg.to.name}`;
+    where.textContent = `${localizedStationLabel(status.leg.from)} → ${localizedStationLabel(status.leg.to)}`;
   } else if (status.next_station) {
-    where.textContent = t("status.at", { station: status.next_station.name });
+    where.textContent = t("status.at", { station: localizedStationLabel(status.next_station) });
   } else {
     where.textContent = "";
+  }
+  const announceKey = `${currentLang()}|${status.status}|${status.station?.code || ""}|${status.leg?.from?.code || ""}|${status.leg?.to?.code || ""}|${status.delay_minutes || 0}`;
+  if (state.lastTripAnnounce !== announceKey) {
+    state.lastTripAnnounce = announceKey;
+    announce(lineText);
   }
 
   const minutes = Number(status.delay_minutes || 0);
@@ -3783,7 +4080,8 @@ function renderTripStatus(status) {
   }
 
   const pct = Number.isFinite(status.fraction) ? Math.round(status.fraction * 100) : null;
-  fill.style.width = pct == null ? "0%" : `${Math.max(0, Math.min(100, pct))}%`;
+  fill.style.transform = pct == null ? "scaleX(0)" : `scaleX(${(Math.max(0, Math.min(100, pct)) / 100).toFixed(4)})`;
+  document.getElementById("tripStatusProgress")?.setAttribute("aria-valuenow", pct == null ? "0" : String(pct));
   if (status.gps) {
     meta.textContent = pct == null
       ? ""
@@ -3862,7 +4160,7 @@ function renderReports(reports) {
     const bits = [];
     if (report.station) {
       const stop = (state.stops || []).find(s => s.code === report.station);
-      bits.push(stop?.name?.fr || report.station);
+      bits.push(stop ? localizedStationName(stop) : report.station);
     }
     if (report.age_minutes != null) bits.push(`${report.age_minutes} min`);
     meta.textContent = bits.join(" · ");
@@ -3984,7 +4282,7 @@ function openReportDialog() {
   for (const stop of state.stops || []) {
     const option = document.createElement("option");
     option.value = stop.code;
-    option.textContent = stop.name?.fr || stop.code;
+    option.textContent = localizedStationName(stop) || stop.code;
     station.append(option);
   }
   const selected = state.tripStatus?.station?.code
@@ -4279,7 +4577,7 @@ function gpsEstimate(now = Date.now()) {
   const stationAt = (index) => {
     const stop = state.stops[index];
     if (!stop) return null;
-    return { code: stop.code, name: stop.name?.fr || stop.code, lat: stop.lat, lon: stop.lon };
+    return { code: stop.code, name: localizedStationName(stop) || stop.code, lat: stop.lat, lon: stop.lon };
   };
   const legAt = (index) => {
     const from = stationAt(index), to = stationAt(index + 1);
@@ -4501,8 +4799,8 @@ function activateOnboard() {
   const destination = state.stops?.[state.stops.length - 1];
   state.onboard = {
     ...q,
-    fromName: origin?.name?.fr || q.from,
-    toName: destination?.name?.fr || q.to,
+    fromName: origin ? localizedStationName(origin) : q.from,
+    toName: destination ? localizedStationName(destination) : q.to,
   };
   localStorage.setItem("oncf:onboard", JSON.stringify(state.onboard));
   restoreOnboardGps(currentTripKey());
@@ -4544,7 +4842,7 @@ function maybePromptOnboard() {
   if (text) {
     text.textContent = t("status.prompt", {
       distance: formatDistance(metres),
-      station: origin.name?.fr || t("map.station"),
+      station: localizedStationName(origin) || t("map.station"),
     });
   }
   updateOnboardUi();
@@ -4576,7 +4874,8 @@ function onboardFocus() {
   if (!point) return;
   const engine = activeMap();
   if (currentEngine === "classic") {
-    map.flyTo(point, Math.max(map.getZoom(), 11), { duration: .9 });
+    if (prefersReducedMotion()) map.setView(point, Math.max(map.getZoom(), 11), { animate: false });
+    else map.flyTo(point, Math.max(map.getZoom(), 11), { duration: .9 });
   } else if (currentEngine === "google") {
     const gmap = engine && engine.getMap && engine.getMap();
     if (gmap) {
@@ -4586,7 +4885,7 @@ function onboardFocus() {
   } else {
     const emap = engine && engine.getMap && engine.getMap();
     if (emap && emap.flyTo) {
-      emap.flyTo({ center: [point[1], point[0]], zoom: Math.max(emap.getZoom(), 11), duration: 900 });
+      emap.flyTo({ center: [point[1], point[0]], zoom: Math.max(emap.getZoom(), 11), duration: motionMs(900) });
     }
   }
 }
@@ -4600,14 +4899,14 @@ function followOnboard(est) {
   state.lastFollowAt = now;
   const engine = activeMap();
   if (currentEngine === "classic") {
-    map.panTo(point, { animate: true, duration: .8 });
+    map.panTo(point, { animate: !prefersReducedMotion(), duration: .8 });
   } else if (currentEngine === "google") {
     const gmap = engine && engine.getMap && engine.getMap();
     if (gmap) gmap.panTo({ lat: point[0], lng: point[1] });
   } else {
     const emap = engine && engine.getMap && engine.getMap();
     if (emap && emap.easeTo) {
-      emap.easeTo({ center: [point[1], point[0]], duration: 800 });
+      emap.easeTo({ center: [point[1], point[0]], duration: motionMs(800) });
     }
   }
 }
@@ -4637,20 +4936,25 @@ function renderDestinations(data) {
   const items = data.destinations || [];
   card.hidden = items.length === 0;
   if (!items.length) return;
-  if (from) from.textContent = t("dest.from", { station: data.station?.name || "" });
+  if (from) {
+    from.textContent = t("dest.from", {
+      station: stationNameByCode(data.station?.code, data.station?.name || ""),
+    });
+  }
   if (note) {
     note.textContent = t("dest.note", { count: items.length });
   }
   list.replaceChildren();
   for (const item of items) {
+    const itemName = stationNameByCode(item.code, item.name || item.code);
     const button = document.createElement("button");
     button.type = "button";
     button.className = "dest-item";
-    button.title = t("dest.open", { name: item.name, train: item.train });
+    button.title = t("dest.open", { name: itemName, train: item.train });
 
     const name = document.createElement("span");
     name.className = "dest-name";
-    name.textContent = item.name || item.code;
+    name.textContent = itemName;
 
     const sub = document.createElement("span");
     sub.className = "dest-sub";
@@ -4767,16 +5071,19 @@ const trainCombo = new Combobox(document.getElementById("trainCombo"), {
 const stopCombo = new Combobox(document.getElementById("stopCombo"), {
   placeholder: t("search.placeholderStop"),
   getOptions: async (term) => lastStops
-    .filter(s => !term || s.name.fr.toLowerCase().includes(term.toLowerCase()) || s.code.includes(term))
-    .map(s => ({ value: s.code, label: s.name.fr, sub: `#${s.sequence}`, tag: s.status === "scheduled_official" ? "official" : "" })),
+    .filter(s => !term
+      || localizedStationName(s).toLowerCase().includes(term.toLowerCase())
+      || (s.name?.fr || "").toLowerCase().includes(term.toLowerCase())
+      || s.code.includes(term))
+    .map(s => ({ value: s.code, label: localizedStationName(s), sub: `#${s.sequence}`, tag: s.status === "scheduled_official" ? "official" : "" })),
   onSelect: () => {},
 });
 const stationOptions = async (term) => {
   const data = await fetchJson(`/api/stations?q=${encodeURIComponent(term || "")}&limit=30`);
   return (data.stations || []).map(s => ({
     value: s.code,
-    label: s.name,
-    sub: `${s.code}${s.ar ? " · " + s.ar : ""}`,
+    label: localizedStationName(s),
+    sub: `${s.code}${s.ar && currentLang() !== "ar" ? " · " + s.ar : ""}`,
     tag: t("search.stationTag"),
   }));
 };
@@ -4804,7 +5111,7 @@ const overlay = document.getElementById("searchOverlay");
 const dateInput = document.getElementById("fDate");
 const openSearch = () => {
   closeMapSettings();
-  overlay.classList.add("show");
+  if (!overlay.open) overlay.showModal();
   requestAnimationFrame(() => {
     if (state.services.length && fromCombo.value && toCombo.value) {
       const heading = document.querySelector(".svc-head");
@@ -4814,7 +5121,7 @@ const openSearch = () => {
     }
   });
 };
-const closeSearch = () => overlay.classList.remove("show");
+const closeSearch = () => { if (overlay.open) overlay.close(); };
 
 document.getElementById("searchBtn").onclick = openSearch;
 document.getElementById("quickPlan").onclick = openSearch;
@@ -4823,7 +5130,7 @@ document.getElementById("cancelBtn").onclick = closeSearch;
 overlay.addEventListener("mousedown", (e) => { if (e.target === overlay) closeSearch(); });
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
-  if (overlay.classList.contains("show")) closeSearch();
+  if (overlay.open) closeSearch();
   closeMapSettings();
 });
 overlay.addEventListener("keydown", (e) => {
@@ -4890,7 +5197,7 @@ window.addEventListener("resize", () => {
 });
 
 document.getElementById("liveJumpBtn").onclick = () => {
-  document.getElementById("departuresCard").scrollIntoView({ behavior: "smooth", block: "start" });
+  document.getElementById("departuresCard").scrollIntoView({ behavior: motionBehavior(), block: "start" });
   setTimeout(() => departureCombo.input.focus(), 320);
 };
 document.getElementById("quickNear").onclick = async (event) => {
@@ -4904,7 +5211,7 @@ document.getElementById("quickNear").onclick = async (event) => {
     const near = nearestStation();
     if (near) {
       showBanner(t("nearest.found", {
-        station: near.station.name,
+        station: localizedStationName(near.station),
         distance: formatDistance(near.metres),
       }), 4500);
     }
@@ -4922,7 +5229,7 @@ document.getElementById("departureNear").onclick = () => goNearest({ plan: false
 
 document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-  if (overlay.classList.contains("show")) return;
+  if (overlay.open) return;
   const tag = (event.target.tagName || "").toLowerCase();
   if (tag === "input" || tag === "textarea" || tag === "select" || event.target.isContentEditable) return;
   if (event.key === "j" || event.key === "J") {
@@ -4992,7 +5299,7 @@ document.getElementById("copyBtn").onclick = async () => {
   const s = state.stops[state.selected];
   if (!s) return;
   const text = t("copy.stopText", {
-    station: s.name.fr,
+    station: localizedStationName(s),
     arrival: s.arrival ? s.arrival_time : "—",
     departure: s.departure ? s.departure_time : "—",
     stop: s.duration_label,
@@ -5081,7 +5388,7 @@ document.getElementById("sourcesCard").addEventListener("toggle", (event) => {
 document.getElementById("moroccoBtn").onclick = () => {
   const engine = activeMap();
   if (engine) engine.fitMorocco();
-  else if (moroccoBounds) map.fitBounds(moroccoBounds.pad(0.015));
+  else if (moroccoBounds) map.fitBounds(moroccoBounds.pad(0.015), { animate: !prefersReducedMotion() });
 };
 document.getElementById("basemap").onchange = (event) => {
   const value = event.target.value;
@@ -5148,12 +5455,12 @@ function closeFind() {
 
 function focusStation(station) {
   closeFind();
-  findInput.value = station.name;
+  findInput.value = localizedStationName(station);
   findInput.blur();
   if (currentEngine === "vector" && window.VectorMap) {
     const m = VectorMap.getMap();
     if (m) {
-      m.flyTo({ center: [station.lon, station.lat], zoom: 14, duration: 800 });
+      m.flyTo({ center: [station.lon, station.lat], zoom: 14, duration: motionMs(800) });
       new maplibregl.Popup({ closeButton: true })
         .setLngLat([station.lon, station.lat])
         .setHTML(stationPopupHtml(station))
@@ -5161,7 +5468,8 @@ function focusStation(station) {
     }
     return;
   }
-  map.flyTo([station.lat, station.lon], Math.max(map.getZoom(), 10), { duration: 0.9 });
+  if (prefersReducedMotion()) map.setView([station.lat, station.lon], Math.max(map.getZoom(), 10), { animate: false });
+  else map.flyTo([station.lat, station.lon], Math.max(map.getZoom(), 10), { duration: 0.9 });
   const popup = L.popup({ offset: [0, -4] })
     .setLatLng([station.lat, station.lon])
     .setContent(stationPopupHtml(station));
@@ -5190,8 +5498,8 @@ function renderFind() {
   } else {
     findResults.innerHTML = hits.map((s) => `
       <button type="button" data-code="${escapeHtml(s.code)}">
-        <b>${escapeHtml(s.name)}</b>
-        <span class="mf-city">${escapeHtml([s.city, s.ar].filter(Boolean).join(" · "))}</span>
+        <b>${escapeHtml(localizedStationName(s))}</b>
+        <span class="mf-city">${escapeHtml([s.city, currentLang() === "ar" ? s.name : s.ar].filter(Boolean).join(" · "))}</span>
       </button>`).join("");
   }
   findResults.hidden = false;
@@ -5355,7 +5663,7 @@ document.getElementById("alertBtn").onclick = async () => {
   state.alertArmed = true; state.alertInside = false;
   showBanner(t("proximity.armed", {
     km: state.alertRadius / 1000,
-    station: state.stops[state.selected].name.fr,
+    station: localizedStationName(state.stops[state.selected]),
   }));
 };
 
@@ -5374,10 +5682,28 @@ function updateComboPlaceholders() {
 }
 
 function refreshMapLocale() {
+  const stopFor = (code) => (state.stops || []).find((item) => item.code === code);
   document.querySelectorAll(".journey-end").forEach((el) => {
     const label = el.querySelector(".journey-end-role");
     if (label) label.textContent = el.classList.contains("origin") ? t("map.start") : t("map.end");
+    const name = el.querySelector(".journey-end-name");
+    const stop = stopFor(el.dataset.stopCode);
+    if (name && stop) name.textContent = localizedStationName(stop);
+    if (stop) el.setAttribute("aria-label", `${label ? label.textContent : ""}: ${localizedStationName(stop)}`);
   });
+  document.querySelectorAll(".station-label[data-stop-code]").forEach((el) => {
+    const stop = stopFor(el.dataset.stopCode);
+    if (!stop) return;
+    el.innerHTML = `<span class="station-role">${stop.kind === "origin" ? t("map.start") : t("map.end")}</span>${escapeHtml(localizedStationName(stop))}`;
+  });
+  if (networkMarkers) {
+    networkMarkers.eachLayer((layer) => {
+      const station = layer._oncfStation;
+      if (!station) return;
+      layer.setTooltipContent(`${localizedStationName(station)}${station.city ? " · " + station.city : ""}`);
+      layer.setPopupContent(stationPopupHtml(station));
+    });
+  }
   if (state.trainMarker && typeof state.trainMarker.getTooltip === "function" && state.trainMarker.getTooltip()) {
     state.trainMarker.setTooltipContent(t("map.scheduledEstimate"));
   }
@@ -5479,7 +5805,7 @@ function syncMapSettingsControls() {
 function openMapSettings() {
   const dialog = document.getElementById("mapSettingsDialog");
   if (!dialog) return;
-  document.getElementById("searchOverlay")?.classList.remove("show");
+  document.getElementById("searchOverlay")?.close();
   syncRailInfrastructureLink();
   syncMapSettingsControls();
   if (!dialog.open) dialog.showModal();
@@ -5504,9 +5830,32 @@ function refreshLocalizedUi() {
   }
   if (state.tripStatus && !gpsEstimate()) renderTripStatus(state.tripStatus);
   renderSourceBadge();
+  updateDocumentTitle();
+  updateMapSummary();
   const trainChip = document.getElementById("trainChip");
   if (trainChip && state.data) {
     trainChip.textContent = t("train.chip", { train: state.data.journey.service_label });
+  }
+  if (state.data && state.stops.length) {
+    const routeChip = document.getElementById("routeChip");
+    if (routeChip && !routeChip.hidden) {
+      const segment = state.data.segment;
+      const routeFrom = segment?.from?.code
+        ? stationNameByCode(segment.from.code, segment.from.name)
+        : localizedStationName(state.stops[0]);
+      const routeTo = segment?.to?.code
+        ? stationNameByCode(segment.to.code, segment.to.name)
+        : localizedStationName(state.stops[state.stops.length - 1]);
+      routeChip.textContent = `${routeFrom} → ${routeTo}`;
+    }
+    if (!overlay.open && fromCombo.hasSelection && toCombo.hasSelection) {
+      fromCombo.setSelectedQuiet({ value: fromCombo.value, label: localizedStationName(state.stops[0]) });
+      toCombo.setSelectedQuiet({ value: toCombo.value, label: localizedStationName(state.stops[state.stops.length - 1]) });
+      const service = state.data.journey?.service_label;
+      if (service && trainCombo.hasSelection) {
+        trainCombo.setSelectedQuiet({ value: trainCombo.value, label: t("search.trainLabel", { train: service }) });
+      }
+    }
   }
   renderNearest();
 
@@ -5544,7 +5893,18 @@ function refreshLocalizedUi() {
   } else {
     renderServicesMeta();
     const summary = document.getElementById("selectedTrain");
-    if (summary) summary.textContent = t("search.noTrainSelected");
+    if (state.data && state.stops.length) {
+      const originName = localizedStationName(state.stops[0]);
+      const destName = localizedStationName(state.stops[state.stops.length - 1]);
+      const service = state.data.journey?.service_label;
+      if (summary) {
+        summary.innerHTML = `<b>${t("search.trainLabel", { train: service })}</b> · ${escapeHtml(originName)} → ${escapeHtml(destName)}`;
+      }
+      const svcList = document.getElementById("svcList");
+      if (svcList) svcList.innerHTML = `<div class="svc-empty">${t("search.currentTripLoaded")}</div>`;
+    } else if (summary) {
+      summary.textContent = t("search.noTrainSelected");
+    }
   }
 
   renderSpeedometer(scheduledAt(Date.now()), Date.now());

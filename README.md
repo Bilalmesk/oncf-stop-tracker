@@ -116,8 +116,30 @@ board delay takes precedence when the train is still at the origin.
 The UI language selector supports **English, Français and العربية**. The choice
 is stored in `oncf:lang`; Arabic switches the document to RTL. All UI chrome,
 labels, dates, counts and error/banner messages are translated (including the
-static map controls and dynamic panels). Official ONCF notice bodies, community
-report messages and station names remain in their published language.
+static map controls, dynamic panels, page title and map summary). Station names
+follow the selected language when the source publishes that name (Arabic and
+English names are available for stations); otherwise they fall back to the
+published French name. Official ONCF notice bodies and community report messages
+remain in their published language.
+
+## Accessibility
+
+- The stops panel uses real buttons: Tab reaches every stop, Enter/Space selects
+  it, and focus stays on the same stop when the list re-renders.
+- **Plan journey** is a native modal dialog. Background content is inert, Tab
+  stays inside, Esc closes it, and focus returns to the control that opened it.
+- Journey progress and trip progress are exposed as progress bars with live
+  values; completed stop/time changes are announced through a polite live region.
+- `prefers-reduced-motion: reduce` disables route pulses, the live dot, train
+  animation and map camera flights, and uses instant scrolling.
+- Touch targets for small icon/clear controls are at least 32–40 px on mobile;
+  inputs use a 16 px font to avoid iOS zoom.
+- On phones and tablets the page scrolls naturally: the map is about 42 % of
+  the viewport and the panel is a full-length page below it, so cards are not
+  trapped in a tiny internal scroller. The header compacts to one row, the
+  redundant route chip is hidden, and the train/source/status chips stay
+  visible. Active-trip cards (status, next stop, speed, selected stop) come
+  before the always-on cards.
 
 ## I'm on this trip
 
@@ -297,7 +319,7 @@ not an embedded overlay, so no GPL tile dependency is added. See
 python -m pytest -q
 ```
 
-180 tests cover stop calculations, timezone quirks, GTFS, live departure
+191 tests cover stop calculations, timezone quirks, GTFS, live departure
 parsing/caching, route-shape fallback, works notices, trip status, community
 reports and vote idempotence, direct destinations, punctuality logging, the
 local API contract, source health and static web asset contracts, including the
