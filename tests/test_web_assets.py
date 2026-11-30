@@ -158,7 +158,7 @@ def test_phase_two_mobile_layout_is_full_page():
 
     assert "body { overflow-y: auto; -webkit-overflow-scrolling: touch; }" in html
     assert "#app { height: auto; min-height: 100dvh; }" in html
-    assert "main { grid-template-columns: 1fr; grid-template-rows: auto auto; }" in html
+    assert "main { grid-template-columns: 1fr; grid-template-rows: auto auto; align-content: start; }" in html
     assert "height: clamp(180px, 42svh, 420px);" in html
     assert ".panel-scroll { overflow-y: visible; }" in html
     assert "#routeChip { display: none; }" in html
@@ -189,3 +189,16 @@ def test_phase_two_mobile_native_baseline():
     assert '[dir="rtl"] .map-find { left: calc(380px + 58px); }' in html
     assert "function journeyFitPadding()" in html
     assert "const fitPadding = () =>" in map3d
+
+
+def test_phase_three_first_paint_engine_and_trip_loading():
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+
+    assert '<link rel="preconnect" href="https://unpkg.com" />' in html
+    assert 'href="https://unpkg.com/maplibre-gl@5.9.0/dist/maplibre-gl.js"' in html
+    assert 'document.body.classList.add("vector")' in html
+    assert 'document.body.classList.add("trip-pending")' in html
+    assert 'document.body.classList.remove("trip-pending")' in html
+    assert 'body.trip-pending .panel-scroll' in html
+    assert 'id="tripLoadingCard"' in html
+    assert "body.trip-pending .trip-strip, body.trip-active .trip-strip { min-height: 28px; }" in html

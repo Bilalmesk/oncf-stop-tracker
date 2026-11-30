@@ -11,6 +11,13 @@
 <meta property="og:type" content="website" />
 <title>ONCF Live Map</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚆</text></svg>" />
+<link rel="preconnect" href="https://unpkg.com" />
+<link rel="dns-prefetch" href="https://unpkg.com" />
+<link rel="preconnect" href="https://basemaps.cartocdn.com" />
+<link rel="preconnect" href="https://tiles.openfreemap.org" />
+<link rel="preconnect" href="https://server.arcgisonline.com" />
+<link rel="preload" as="script" href="https://unpkg.com/maplibre-gl@5.9.0/dist/maplibre-gl.js" />
+<link rel="preload" as="style" href="https://unpkg.com/maplibre-gl@5.9.0/dist/maplibre-gl.css" />
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.9.0/dist/maplibre-gl.css" />
 <style>
@@ -178,6 +185,9 @@
   #punctualityCard { order: 72; }
   #legendCard { order: 80; }
   #sourcesCard { order: 90; }
+  body.trip-pending .panel-scroll > *:not(#tripLoadingCard):not(#alertBanner) { display: none; }
+  body.trip-pending #tripLoadingCard { display: block; }
+  #tripLoadingCard { min-height: 96px; }
   .card { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
   .card h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
   .speed-main { display: flex; align-items: baseline; gap: 6px; }
@@ -555,13 +565,14 @@
   @media (max-width: 900px) {
     body { overflow-y: auto; -webkit-overflow-scrolling: touch; }
     #app { height: auto; min-height: 100dvh; }
-    main { grid-template-columns: 1fr; grid-template-rows: auto auto; }
+    main { grid-template-columns: 1fr; grid-template-rows: auto auto; align-content: start; }
     #map, #map3d, #mapbox, #mapGoogle { grid-column: 1; grid-row: 1;
       height: clamp(180px, 42vh, 420px);
       height: clamp(180px, 42svh, 420px); }
     #panel { grid-column: 1; grid-row: 2; border-left: 0; border-top: 1px solid var(--line); }
     .panel-scroll { overflow-y: visible; }
     .trip-strip { order: 9; width: 100%; max-width: 100%; }
+    body.trip-pending .trip-strip, body.trip-active .trip-strip { min-height: 28px; }
     .tools-pop { position: fixed; left: 10px; right: 10px; top: 66px; width: auto; max-height: calc(100vh - 80px);
       overflow-y: auto; }
   }
@@ -629,6 +640,21 @@
 </style>
 </head>
 <body>
+<script>
+  (function () {
+    try {
+      var engine = localStorage.getItem("oncf:engine2") || "vector";
+      var style = localStorage.getItem("oncf:basemap3") || "";
+      var vectorOnly = ["positron", "bright", "liberty", "dark", "fiord", "3d"].indexOf(style) !== -1;
+      if (engine !== "classic" || vectorOnly) document.body.classList.add("vector");
+      if (new URLSearchParams(location.search).get("train")) {
+        document.body.classList.add("trip-pending");
+      }
+    } catch (_) {
+      document.body.classList.add("vector");
+    }
+  })();
+</script>
 <div id="app">
   <header>
     <h1 class="brand" translate="no"><span class="dot" aria-hidden="true"></span> ONCF Live Map</h1>
@@ -679,6 +705,9 @@
     <aside id="panel">
       <div class="panel-scroll">
         <div id="alertBanner" class="alert-banner" role="status" aria-live="polite" aria-atomic="true"></div>
+        <section id="tripLoadingCard" class="card" hidden aria-live="polite">
+          <div class="small muted" data-i18n="search.loading">Loading…</div>
+        </section>
 
         <section class="card quick-start" id="quickCard">
           <div class="quick-head">
@@ -3943,6 +3972,8 @@ async function loadJourney({ train, from, to, date, official, focusStop }) {
   } catch (e) {
     err.textContent = t("search.error", { error: e.message });
     openSearch();
+  } finally {
+    document.body.classList.remove("trip-pending");
   }
 }
 

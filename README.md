@@ -141,6 +141,21 @@ remain in their published language.
   visible. Active-trip cards (status, next stop, speed, selected stop) come
   before the always-on cards.
 
+## Performance
+
+- The saved map engine is applied before the first paint, so the hidden classic
+  Leaflet map can no longer paint as the largest element or flash before the
+  vector map.
+- Deep-linked trips show a stable loading card while the journey loads; the
+  mobile chip row also reserves its height, so the map and panel do not jump
+  when the trip data arrives.
+- Preconnect hints cover the library and tile hosts, and MapLibre is preloaded
+  in parallel with the page CSS.
+- Local Chrome DevTools measurement at 390×844 with Fast 4G and 4× CPU
+  throttling: the root page records **LCP ≈ 0.43 s / CLS ≈ 0.017**. A deep link
+  that must wait for journey and trip-status APIs records **CLS ≈ 0.15**;
+  its LCP is data-bound (≈ 3.5–4.5 s) rather than asset-bound.
+
 ## I'm on this trip
 
 Tap **I'm on this trip** on the status card to enter a persistent follow mode:
@@ -319,7 +334,7 @@ not an embedded overlay, so no GPL tile dependency is added. See
 python -m pytest -q
 ```
 
-191 tests cover stop calculations, timezone quirks, GTFS, live departure
+192 tests cover stop calculations, timezone quirks, GTFS, live departure
 parsing/caching, route-shape fallback, works notices, trip status, community
 reports and vote idempotence, direct destinations, punctuality logging, the
 local API contract, source health and static web asset contracts, including the
