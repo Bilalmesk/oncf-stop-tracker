@@ -168,6 +168,13 @@ Tap **I'm on this trip** on the status card to enter a persistent follow mode:
   marker, stop list and next-stop card use that projected position;
 - stops are marked **current**, **passed** or upcoming; arrival and departure
   times are recorded as **GPS-observed** and compared with the schedule;
+- a stop is only marked **arrived** after the phone stays inside a 300 m station
+  geofence, within 400 m of the stop's route position, at ≤8 km/h for at least
+  10 s. Departure is recorded after moving beyond 350 m / route +120 m at
+  ≥15 km/h. A fast pass-through does not create a false arrival;
+- each observation stores its method (`dwell` or `geofence`), confidence and
+  dwell seconds **on this device**, ready for opt-in aggregation later. Nothing
+  is uploaded in this phase;
 - if GPS is stale, weak or off the route, the app falls back to the timetable
   and says why in the onboard hint;
 - the status card gets an amber onboard outline and the button becomes
@@ -334,7 +341,7 @@ not an embedded overlay, so no GPL tile dependency is added. See
 python -m pytest -q
 ```
 
-192 tests cover stop calculations, timezone quirks, GTFS, live departure
+193 tests cover stop calculations, timezone quirks, GTFS, live departure
 parsing/caching, route-shape fallback, works notices, trip status, community
 reports and vote idempotence, direct destinations, punctuality logging, the
 local API contract, source health and static web asset contracts, including the

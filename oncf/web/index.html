@@ -1189,9 +1189,14 @@ const ONBOARD_GPS_KEY = "oncf:onboardGps";
 const GPS_MAX_AGE_MS = 45000;
 const GPS_LOST_MS = 30000;
 const GPS_MAX_ACCURACY_M = 150;
-const GPS_STOP_RADIUS_M = 500;
+const GPS_STOP_GEOFENCE_M = 300;
+const GPS_STOP_ROUTE_WINDOW_M = 400;
+const GPS_STOP_DWELL_KMH = 8;
+const GPS_STOP_DWELL_MS = 10000;
+const GPS_STOP_DEPART_KMH = 15;
+const GPS_STOP_DEPART_M = 350;
+const GPS_STOP_DEPART_ROUTE_M = 120;
 const GPS_PASSED_MARGIN_M = 250;
-const GPS_DEPART_MARGIN_M = 60;
 
 function emptyOnboardGps(tripKey = null) {
   return {
@@ -1211,6 +1216,8 @@ function emptyOnboardGps(tripKey = null) {
     passed: [],
     stoppedAt: [],
     observations: {},
+    dwell: null,
+    closest: {},
     reason: "no_fix",
   };
 }
@@ -4453,55 +4460,130 @@ function gpsCurrentDelay(g) {
   return null;
 }
 
-function recordGpsDeparture(g, index, now) {
-  if (index == null || index >= state.stops.length - 1) return;
+function recordGpsDeparture(g, index, now, method = "geofence", dwellSeconds = null) {
+  if (index == null || index >= state.stops.length - 1) return false;
   const stop = state.stops[index];
   const distance = state.gpsStopDistances[index];
-  if (!stop || distance == null || g.distance <= distance + GPS_DEPART_MARGIN_M) return;
+  if (!stop || distance == null || g.distance <= distance + GPS_STOP_DEPART_ROUTE_M) return false;
   const obs = g.observations[stop.code] || (g.observations[stop.code] = {});
-  if (obs.departure) return;
+  if (obs.departure) return false;
   obs.departure = now;
   obs.departureDelay = gpsDelayForStop(stop, "departure", now);
+  obs.departureMethod = method;
+  if (dwellSeconds != null) obs.dwellSeconds = Math.max(obs.dwellSeconds || 0, dwellSeconds);
+  if (method === "dwell") obs.confidence = "high";
+  else if (!obs.confidence) obs.confidence = "medium";
+  return true;
+}
+
+function tryGpsDeparture(g, now, freshSpeed) {
+  if (g.atStop == null) return false;
+  const index = g.atStop;
+  const stop = state.stops[index];
+  const distance = state.gpsStopDistances[index];
+  if (!stop || distance == null) return false;
+  const actual = stop.lat != null && stop.lon != null
+    ? haversine(state.user, [stop.lat, stop.lon])
+    : Infinity;
+  const leftGeo = actual > GPS_STOP_DEPART_M;
+  const leftRoute = g.distance > distance + GPS_STOP_DEPART_ROUTE_M;
+  const fast = freshSpeed == null || freshSpeed >= GPS_STOP_DEPART_KMH;
+  if (!leftGeo || !leftRoute || !fast) return false;
+  const dwellSeconds = g.dwell && g.dwell.index === index
+    ? Math.max(0, Math.round((g.dwell.lastSeenAt - g.dwell.startedAt) / 1000))
+    : null;
+  const departureAt = g.dwell && g.dwell.index === index ? g.dwell.lastSeenAt : now;
+  const method = dwellSeconds != null ? "dwell" : "geofence";
+  if (!recordGpsDeparture(g, index, departureAt, method, dwellSeconds)) return false;
+  g.atStop = null;
+  g.dwell = null;
+  return true;
 }
 
 function updateGpsStops(g, now) {
   const distances = state.gpsStopDistances;
   const stops = state.stops;
   const last = stops.length - 1;
-  if (!last) return;
+  if (!last || !state.user) return;
+  g.closest = g.closest || {};
   const freshSpeed = state.gpsSpeed != null && now - state.speedUpdatedAt < 20000
     ? state.gpsSpeed
     : null;
-  const slowEnoughToStop = freshSpeed == null || freshSpeed < 35;
+  const speedKnown = Number.isFinite(freshSpeed);
 
-  g.atStop = null;
-  let best = GPS_STOP_RADIUS_M;
-  for (let i = 0; i < distances.length; i++) {
-    const distance = distances[i];
-    if (distance == null) continue;
-    const difference = Math.abs(g.distance - distance);
-    if (difference <= best && slowEnoughToStop) {
-      best = difference;
-      g.atStop = i;
+  let candidate = null;
+  for (let i = 0; i < stops.length; i++) {
+    const stop = stops[i];
+    if (!stop || stop.lat == null || stop.lon == null) continue;
+    const actual = haversine(state.user, [stop.lat, stop.lon]);
+    const routeDistance = distances[i];
+    const routeDiff = routeDistance == null ? null : Math.abs(g.distance - routeDistance);
+    const withinRoute = routeDiff != null && routeDiff <= GPS_STOP_ROUTE_WINDOW_M;
+    if (actual <= GPS_STOP_GEOFENCE_M && withinRoute && (!candidate || actual < candidate.actual)) {
+      candidate = { index: i, actual };
+    }
+    const closest = g.closest[stop.code];
+    if (!closest || actual < closest.distance) {
+      g.closest[stop.code] = { distance: actual, at: now, routeDistance: g.distance };
     }
   }
 
-  if (g.atStop != null) {
-    if (g.lastStopIndex != null && g.lastStopIndex !== g.atStop) {
-      recordGpsDeparture(g, g.lastStopIndex, now);
+  const stationary = speedKnown
+    ? freshSpeed <= GPS_STOP_DWELL_KMH
+    : !!(candidate && candidate.actual <= 150);
+  const dwelling = candidate && (stationary || (g.dwell && g.dwell.index === candidate.index));
+
+  if (g.atStop != null) tryGpsDeparture(g, now, freshSpeed);
+
+  if (dwelling) {
+    if (!g.dwell || g.dwell.index !== candidate.index) {
+      g.dwell = {
+        index: candidate.index,
+        startedAt: now,
+        lastSeenAt: now,
+        minDistance: candidate.actual,
+      };
+    } else {
+      g.dwell.lastSeenAt = now;
+      g.dwell.minDistance = Math.min(g.dwell.minDistance, candidate.actual);
     }
-    g.lastStopIndex = g.atStop;
-    const stop = stops[g.atStop];
-    if (!g.stoppedAt.includes(stop.code)) g.stoppedAt.push(stop.code);
-    if (g.atStop > 0 && g.atStop < last) {
-      const obs = g.observations[stop.code] || (g.observations[stop.code] = {});
-      if (!obs.arrival) {
-        obs.arrival = now;
-        obs.arrivalDelay = gpsDelayForStop(stop, "arrival", now);
+    const dwellFor = now - g.dwell.startedAt;
+    if (dwellFor >= GPS_STOP_DWELL_MS) {
+      const index = g.dwell.index;
+      const stop = stops[index];
+      if (index > 0) {
+        const obs = g.observations[stop.code] || (g.observations[stop.code] = {});
+        if (!obs.arrival) {
+          obs.arrival = g.dwell.startedAt;
+          obs.arrivalDelay = gpsDelayForStop(stop, "arrival", g.dwell.startedAt);
+          obs.arrivalMethod = "dwell";
+          obs.confidence = "high";
+          obs.dwellSeconds = Math.max(0, Math.round(dwellFor / 1000));
+        }
       }
+      g.atStop = index;
+      g.lastStopIndex = index;
+      if (!g.stoppedAt.includes(stop.code)) g.stoppedAt.push(stop.code);
     }
-  } else if (g.lastStopIndex != null) {
-    recordGpsDeparture(g, g.lastStopIndex, now);
+  } else if (g.atStop == null && g.dwell) {
+    g.dwell = null;
+  }
+
+  if (last > 0) {
+    const stop = stops[last];
+    const obs = g.observations[stop.code];
+    const closest = g.closest[stop.code];
+    if (!dwelling && !obs?.arrival && g.distance >= state.gpsTotalDistance - 100
+      && closest && closest.distance <= GPS_STOP_GEOFENCE_M) {
+      const target = g.observations[stop.code] || (g.observations[stop.code] = {});
+      target.arrival = closest.at;
+      target.arrivalDelay = gpsDelayForStop(stop, "arrival", closest.at);
+      target.arrivalMethod = "geofence";
+      target.confidence = "medium";
+      g.atStop = last;
+      g.lastStopIndex = last;
+      if (!g.stoppedAt.includes(stop.code)) g.stoppedAt.push(stop.code);
+    }
   }
 
   g.passed = [];
@@ -4513,14 +4595,6 @@ function updateGpsStops(g, now) {
       : g.distance > distance + GPS_PASSED_MARGIN_M;
     if (!passed) continue;
     g.passed.push(i);
-    if (i === last) {
-      const stop = stops[i];
-      const obs = g.observations[stop.code] || (g.observations[stop.code] = {});
-      if (!obs.arrival) {
-        obs.arrival = now;
-        obs.arrivalDelay = gpsDelayForStop(stop, "arrival", now);
-      }
-    }
   }
 }
 
@@ -4690,6 +4764,7 @@ function formatGpsObservation(obs) {
   if (obs.departure) bits.push(t("stop.gpsDeparture", { time: gpsObservedTime(obs.departure) }));
   const delay = obs.departureDelay ?? obs.arrivalDelay;
   if (delay != null) bits.push(gpsDelayText(delay));
+  if (obs.dwellSeconds >= 5) bits.push(t("stop.gpsDwell", { seconds: Math.round(obs.dwellSeconds) }));
   return bits.join(" · ");
 }
 

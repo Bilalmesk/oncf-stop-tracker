@@ -202,3 +202,21 @@ def test_phase_three_first_paint_engine_and_trip_loading():
     assert 'body.trip-pending .panel-scroll' in html
     assert 'id="tripLoadingCard"' in html
     assert "body.trip-pending .trip-strip, body.trip-active .trip-strip { min-height: 28px; }" in html
+
+
+def test_phase_four_gps_station_detection_is_dwell_based():
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    i18n = (WEB / "i18n.js").read_text(encoding="utf-8")
+
+    assert "const GPS_STOP_GEOFENCE_M = 300;" in html
+    assert "const GPS_STOP_ROUTE_WINDOW_M = 400;" in html
+    assert "const GPS_STOP_DWELL_KMH = 8;" in html
+    assert "const GPS_STOP_DWELL_MS = 10000;" in html
+    assert "const GPS_STOP_DEPART_KMH = 15;" in html
+    assert "const GPS_STOP_DEPART_M = 350;" in html
+    assert "function tryGpsDeparture(" in html
+    assert 'obs.arrivalMethod = "dwell"' in html
+    assert 'arrivalMethod = "geofence"' in html
+    assert "obs.dwellSeconds" in html
+    assert "stop.gpsDwell" in i18n
+    assert i18n.count('"stop.gpsDwell":') == 3
