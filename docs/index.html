@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>ONCF Live Map — Morocco rail tracker</title>
+  <meta name="description" content="A map-first ONCF train tracker for Morocco: published timetables, live station departure boards, English/French/Arabic labels and a GPS-observed onboard mode." />
+  <meta name="theme-color" content="#0b0f14" />
+  <meta name="color-scheme" content="dark" />
+  <link rel="canonical" href="https://bilalmesk.github.io/oncf-stop-tracker/" />
+  <meta name="author" content="Bilal" />
+  <meta property="og:site_name" content="ONCF Live Map" />
+  <meta property="og:title" content="ONCF Live Map — Morocco rail tracker" />
+  <meta property="og:description" content="Published timetables, live station boards and a GPS-observed onboard mode — honest about what is live." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://bilalmesk.github.io/oncf-stop-tracker/" />
+  <meta property="og:image" content="https://bilalmesk.github.io/oncf-stop-tracker/gateway-ui.png" />
+  <meta property="og:image:width" content="1280" />
+  <meta property="og:image:height" content="720" />
+  <meta property="og:image:alt" content="ONCF Live Map showing an Al Atlas train from Rabat Ville to Beni Nsar Ville." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="ONCF Live Map — Morocco rail tracker" />
+  <meta name="twitter:description" content="Published timetables, live station boards and a GPS-observed onboard mode — honest about what is live." />
+  <meta name="twitter:image" content="https://bilalmesk.github.io/oncf-stop-tracker/gateway-ui.png" />
+  <meta name="twitter:image:alt" content="ONCF Live Map showing an Al Atlas train from Rabat Ville to Beni Nsar Ville." />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <link rel="preload" href="./fonts/space-grotesk-600.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="./fonts/ibm-plex-sans-var.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" as="image" type="image/webp" href="./site-hero.webp" imagesrcset="./site-hero-800.webp 800w, ./site-hero.webp 1280w" imagesizes="(max-width: 900px) calc(100vw - 32px), 660px" fetchpriority="high" />
+  <link rel="stylesheet" href="./site.css" />
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "ONCF Live Map",
+      "applicationCategory": "TravelApplication",
+      "operatingSystem": "Web",
+      "description": "A map-first ONCF train tracker for Morocco with published timetables, live station departure boards, English/French/Arabic labels and a GPS-observed onboard mode.",
+      "url": "https://bilalmesk.github.io/oncf-stop-tracker/",
+      "codeRepository": "https://github.com/Bilalmesk/oncf-stop-tracker",
+      "license": "https://github.com/Bilalmesk/oncf-stop-tracker/blob/main/LICENSE",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+    }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="wordmark" href="./" aria-label="ONCF Live Map home">
+        <span class="wordmark-dot" aria-hidden="true"></span>
+        <span>ONCF Live Map</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#live">What is live</a>
+        <a href="#map">Map</a>
+        <a href="#languages">Languages</a>
+        <a href="#run">Run locally</a>
+      </nav>
+      <a class="button button-small" href="https://github.com/Bilalmesk/oncf-stop-tracker">
+        GitHub
+        <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+          <path d="M5 11 11 5M6 5h5v5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </a>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="hero wrap">
+      <div class="hero-copy">
+        <p class="section-kicker">Open source · Python · MapLibre</p>
+        <h1>See what’s scheduled.<br />Know what’s live.</h1>
+        <p class="lede">
+          ONCF Live Map is a map-first tracker for Morocco’s rail network:
+          published timetables, live station departure boards, English, French
+          and Arabic labels, and a GPS-observed mode when you’re onboard.
+        </p>
+        <div class="hero-actions">
+          <a class="button" href="https://github.com/Bilalmesk/oncf-stop-tracker">View on GitHub</a>
+          <a class="button button-secondary" href="#run">Run it locally</a>
+        </div>
+        <div class="status-strip" role="group" aria-label="What the app shows">
+          <div class="status-item">
+            <span class="status-dot live" aria-hidden="true"></span>
+            <div><strong>Live</strong><span>Station boards, delays, your phone’s GPS</span></div>
+          </div>
+          <div class="status-item">
+            <span class="status-dot estimate" aria-hidden="true"></span>
+            <div><strong>Estimated</strong><span>Train position and next stop</span></div>
+          </div>
+          <div class="status-item">
+            <span class="status-dot unpublished" aria-hidden="true"></span>
+            <div><strong>Not published</strong><span>Platforms, per-stop actuals, official train GPS</span></div>
+          </div>
+        </div>
+      </div>
+
+      <figure class="hero-figure">
+        <div class="map-window">
+          <picture>
+            <source type="image/webp" srcset="./site-hero-800.webp 800w, ./site-hero.webp 1280w" sizes="(max-width: 900px) calc(100vw - 32px), 660px" />
+            <img src="./gateway-ui.png" width="1280" height="720" alt="ONCF Live Map showing an Al Atlas train from Rabat Ville to Beni Nsar Ville, with the route ribbon, next stop and selected station panel." fetchpriority="high" decoding="async" />
+          </picture>
+          <div class="map-window-caption">
+            <span class="mono">Rabat Ville → Beni Nsar Ville</span>
+            <span class="chip">Unofficial GTFS</span>
+          </div>
+        </div>
+        <figcaption>
+          A selected trip in the public UI. The badge says <span class="mono">Unofficial GTFS</span> because that is what it is.
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="features" class="section wrap">
+      <div class="section-head">
+        <p class="section-kicker">What it does</p>
+        <h2>Built for the questions a rail traveller actually asks.</h2>
+        <p class="section-lede">Which train is this? Where is it now? When does it leave? What is actually known — and what is only an estimate?</p>
+      </div>
+
+      <div class="feature-board">
+        <article class="feature">
+          <span class="feature-code">live</span>
+          <h3>Live station boards</h3>
+          <p>Real departure times and delay levels from the gateway, refreshed every minute. A station board — not a train position.</p>
+        </article>
+        <article class="feature">
+          <span class="feature-code">est</span>
+          <h3>Where is it now?</h3>
+          <p>Current leg, next stop, delay and progress from the timetable and route shape. Switches to GPS-observed when you tap “I’m on this trip”.</p>
+        </article>
+        <article class="feature">
+          <span class="feature-code">route</span>
+          <h3>The whole trip, on the map</h3>
+          <p>An amber route ribbon, start and end markers, travelled progress and a stop list that stays in sync.</p>
+        </article>
+        <article class="feature">
+          <span class="feature-code">map</span>
+          <h3>More than one map</h3>
+          <p>A dark Night map by default, all OpenFreeMap styles, 3D, satellite, terrain and a classic Leaflet engine. No map API keys.</p>
+        </article>
+        <article class="feature">
+          <span class="feature-code">rtl</span>
+          <h3>Three languages, properly</h3>
+          <p>English, French and Arabic with RTL layout, localized station names and translated controls — including the planner and map labels.</p>
+        </article>
+        <article class="feature">
+          <span class="feature-code">a11y</span>
+          <h3>Keyboard first</h3>
+          <p>Stop rows are buttons, the planner is a native dialog, progress bars expose live values, and reduced motion is respected.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="live" class="truth-section">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-kicker">Data honesty</p>
+          <h2>Three kinds of information. Never mixed.</h2>
+          <p class="section-lede">ONCF publishes no train positions. The interface should tell you that, not hide it.</p>
+        </div>
+        <div class="truth-grid">
+          <article class="truth-card live-card">
+            <div class="truth-title"><span class="status-dot live" aria-hidden="true"></span><h3>Live</h3></div>
+            <ul>
+              <li>Station departure times and delay levels</li>
+              <li>Your phone’s GPS while onboard</li>
+              <li>Board refresh every 60 seconds</li>
+            </ul>
+          </article>
+          <article class="truth-card estimate-card">
+            <div class="truth-title"><span class="status-dot estimate" aria-hidden="true"></span><h3>Estimated</h3></div>
+            <ul>
+              <li>The orange train marker</li>
+              <li>Next-stop and progress estimates</li>
+              <li>Shifted by live board or community delay</li>
+            </ul>
+          </article>
+          <article class="truth-card unpublished-card">
+            <div class="truth-title"><span class="status-dot unpublished" aria-hidden="true"></span><h3>Not published</h3></div>
+            <ul>
+              <li>Platform / voie assignments</li>
+              <li>Per-stop actual times</li>
+              <li>Official ONCF train positions</li>
+            </ul>
+          </article>
+        </div>
+        <p class="truth-note">
+          If a number is estimated, the UI says so. If it is observed by your phone,
+          it says <strong>GPS-observed</strong>. Nothing is silently promoted to live.
+        </p>
+      </div>
+    </section>
+
+    <section id="map" class="section wrap split-section">
+      <div class="split-copy">
+        <p class="section-kicker">The map</p>
+        <h2>A map that behaves like a rail map.</h2>
+        <p class="section-lede">The route is the main object, not a background. Select a trip and the network gets out of the way.</p>
+        <ul class="rule-list">
+          <li><span>01</span><p>Selected-trip ribbon with an amber route, start and end markers, and travelled progress.</p></li>
+          <li><span>02</span><p>MapLibre vector, 3D, satellite, terrain or classic Leaflet — switch without losing the trip.</p></li>
+          <li><span>03</span><p>Station finder, focus trip, network view and fullscreen, with bilingual place labels.</p></li>
+        </ul>
+      </div>
+      <figure class="split-figure">
+        <div class="map-window">
+          <picture>
+            <source type="image/webp" srcset="./site-map-800.webp 800w, ./site-map.webp 1280w" sizes="(max-width: 900px) calc(100vw - 32px), 540px" />
+            <img src="./live-progress.png" width="1280" height="720" alt="Map with a satellite basemap showing a scheduled route from Casa Voyageurs to Oujda and the next stop card." loading="lazy" decoding="async" />
+          </picture>
+        </div>
+        <figcaption>Scheduled estimate on satellite. The route is real; the train marker is not telemetry.</figcaption>
+      </figure>
+    </section>
+
+    <section id="languages" class="section wrap split-section split-reverse">
+      <figure class="split-figure">
+        <div class="map-window">
+          <picture>
+            <source type="image/webp" srcset="./site-bilingual-800.webp 800w, ./site-bilingual.webp 1280w" sizes="(max-width: 900px) calc(100vw - 32px), 540px" />
+            <img src="./city-search.png" width="1280" height="720" alt="ONCF map with bilingual French and Arabic station labels, a route from Casa Voyageurs to Rabat Agdal, and a stop list." loading="lazy" decoding="async" />
+          </picture>
+        </div>
+        <figcaption>Bilingual place labels and the stop list share one map.</figcaption>
+      </figure>
+      <div class="split-copy">
+        <p class="section-kicker">Languages</p>
+        <h2>One map. Three languages.</h2>
+        <p class="section-lede">Switch between English, French and Arabic without losing the trip. Arabic flips the interface to RTL, localizes station names where the source has them, and keeps the map controls readable.</p>
+        <ul class="rule-list">
+          <li><span>EN</span><p>English interface and English station names where published.</p></li>
+          <li><span>FR</span><p>French remains the fallback for stations without an English or Arabic name.</p></li>
+          <li><span>AR</span><p>Arabic RTL layout, right-origin progress bars and Arabic map labels.</p></li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="run" class="section wrap run-section">
+      <div class="run-copy">
+        <p class="section-kicker">Run it</p>
+        <h2>Run it on your machine.</h2>
+        <p class="section-lede">Python 3.11+. The public repository is a gateway client: no upstream hosts, keys or cookies are in the tree.</p>
+        <p class="run-meta">MIT licensed · <a href="https://github.com/Bilalmesk/oncf-stop-tracker#install-and-run">Install notes in the README</a></p>
+      </div>
+      <div class="terminal" role="region" aria-label="Install and run commands">
+        <div class="terminal-bar"><span></span><span></span><span></span><em>zsh</em></div>
+        <pre><code><span class="t-comment"># clone and install</span>
+git clone https://github.com/Bilalmesk/oncf-stop-tracker.git
+cd oncf-stop-tracker
+python -m pip install -r requirements.txt
+
+<span class="t-comment"># start the local UI</span>
+python -m oncf live --port 8767</code></pre>
+        <div class="terminal-foot">open <a href="http://127.0.0.1:8767">http://127.0.0.1:8767</a></div>
+      </div>
+    </section>
+
+    <section class="closing wrap">
+      <div>
+        <p class="section-kicker">Read the code</p>
+        <h2>Run the map.<br />Check the labels.</h2>
+      </div>
+      <div class="closing-copy">
+        <p>The project is small enough to audit: a Python live server, a static map UI, and tests for the contracts that matter.</p>
+        <a class="button" href="https://github.com/Bilalmesk/oncf-stop-tracker">Open the repository</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div class="footer-brand">
+        <span class="wordmark-dot" aria-hidden="true"></span>
+        <strong>ONCF Live Map</strong>
+        <span>Independent project. Not affiliated with ONCF.</span>
+      </div>
+      <nav class="footer-links" aria-label="Project links">
+        <a href="https://github.com/Bilalmesk/oncf-stop-tracker">GitHub</a>
+        <a href="https://github.com/Bilalmesk/oncf-stop-tracker#readme">README</a>
+        <a href="https://github.com/Bilalmesk/oncf-stop-tracker/blob/main/LICENSE">MIT license</a>
+        <a href="https://github.com/orhazal/oncf-gtfs-unofficial">GTFS feed (ODbL)</a>
+        <a href="https://maplibre.org/">MapLibre</a>
+        <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>
+      </nav>
+    </div>
+    <div class="wrap footer-fine">
+      <span>Built with MapLibre and Leaflet. Fonts: IBM Plex and Space Grotesk (OFL).</span>
+      <span>2026</span>
+    </div>
+  </footer>
+</body>
+</html>
